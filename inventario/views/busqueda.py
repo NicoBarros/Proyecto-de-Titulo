@@ -103,8 +103,11 @@ def busqueda_view(request):
     # Si es exclusivamente una búsqueda por código
     if equipos_codigo and es_solo_codigo:
         duracion_ms = round((time.perf_counter() - inicio) * 1000)
-        logger.info('busqueda etapas: codigo=%.1fms guardrail=0.0ms embedding=0.0ms carga_vectores=0.0ms bm25=0.0ms fusion=0.0ms total=%.1fms',
-                    t_codigo, duracion_ms)
+        logger.info(
+            'busqueda etapas: codigo=%.1fms guardrail=0.0ms embedding=0.0ms carga_vectores=0.0ms bm25=0.0ms fusion=0.0ms total=%.1fms',
+            t_codigo,
+            duracion_ms,
+        )
         busqueda = BusquedaIA.objects.create(
             usuario=request.user,
             consulta=consulta,
@@ -153,19 +156,23 @@ def busqueda_view(request):
         max_bm25 = max(puntajes_bm25, default=0.0)
         t_bm25 = (time.perf_counter() - t_bm25_ini) * 1000
 
-        t_vec_ini = time.perf_counter()
-        vectores, _ = busqueda_semantica.indexar(representantes)
-        matriz = np.stack([vectores[e.id] for e in representantes]) if representantes else None
-        t_carga_vec = (time.perf_counter() - t_vec_ini) * 1000
+        t_carga_vec = 0.0
+        t_embed = 0.0
+        max_denso = 0.0
+        if settings.BUSQUEDA_SEMANTICA and max_bm25 <= 0:
+            t_vec_ini = time.perf_counter()
+            vectores, _ = busqueda_semantica.indexar(representantes)
+            matriz = np.stack([vectores[e.id] for e in representantes]) if representantes else None
+            t_carga_vec = (time.perf_counter() - t_vec_ini) * 1000
 
-        t_emb_ini = time.perf_counter()
-        try:
-            v_cons = busqueda_semantica.vectorizar_consulta(consulta)
-            sims = matriz @ v_cons if (matriz is not None and len(matriz) > 0 and matriz.shape[1] == len(v_cons)) else []
-            max_denso = float(sims.max()) if len(sims) > 0 else 0.0
-        except Exception:
-            max_denso = 0.0
-        t_embed = (time.perf_counter() - t_emb_ini) * 1000
+            t_emb_ini = time.perf_counter()
+            try:
+                v_cons = busqueda_semantica.vectorizar_consulta(consulta)
+                sims = matriz @ v_cons if (matriz is not None and len(matriz) > 0 and matriz.shape[1] == len(v_cons)) else []
+                max_denso = float(sims.max()) if len(sims) > 0 else 0.0
+            except Exception:
+                max_denso = 0.0
+            t_embed = (time.perf_counter() - t_emb_ini) * 1000
 
         t_guard_ini = time.perf_counter()
         dentro, motivo = guardrail.clasificar_alcance(consulta, max_denso=max_denso, max_bm25=max_bm25, tiene_codigo=False)
@@ -173,8 +180,16 @@ def busqueda_view(request):
 
         if not dentro:
             duracion_ms = round((time.perf_counter() - inicio) * 1000)
-            logger.info('busqueda fuera de alcance (%s): codigo=%.1fms guardrail=%.1fms bm25=%.1fms carga_vec=%.1fms embed=%.1fms total=%.1fms',
-                        motivo, t_codigo, t_guardrail, t_bm25, t_carga_vec, t_embed, duracion_ms)
+            logger.info(
+                'busqueda fuera de alcance (%s): codigo=%.1fms guardrail=%.1fms bm25=%.1fms carga_vec=%.1fms embed=%.1fms total=%.1fms',
+                motivo,
+                t_codigo,
+                t_guardrail,
+                t_bm25,
+                t_carga_vec,
+                t_embed,
+                duracion_ms,
+            )
             busqueda = BusquedaIA.objects.create(
                 usuario=request.user,
                 consulta=consulta,
@@ -225,15 +240,16 @@ def busqueda_view(request):
     )
 
     if equipos_codigo:
-        for r in resultados_cod:
-            r['url'] = f"{reverse('ficha_equipo', args=[r['codigo_inventario']])}?busqueda={busqueda.id}" if False else r['url']
-        resultados_finales = [_resultado(e, 1, busqueda, por_unidad=True) for e in equipos_codigo] + \
-                             _agrupar([e for e in contexto_desc if e.id not in ids_codigo], disponibles, busqueda, cantidades=cantidades)
+        resultados_finales = (
+            [_resultado(e, 1, busqueda, por_unidad=True) for e in equipos_codigo]
+            + _agrupar([e for e in contexto_desc if e.id not in ids_codigo], disponibles, busqueda, cantidades=cantidades)
+        )
     else:
-        resultados_finales = _agrupar(contexto, disponibles, busqueda, cantidades=cantidades)
+        resultados_finales = _agrupar(contexto_desc, disponibles, busqueda, cantidades=cantidades)
 
     tiene_ia = rotador.tiene_gemini_disponible() or bool(getattr(settings, 'GEMINI_API_KEY', ''))
-    permitir_generar = reverse('generar_respuesta', args=[busqueda.id]) if (contexto and tiene_ia and not (equipos_codigo and es_solo_codigo)) else None
+    puede_generar = bool(contexto and tiene_ia and not (equipos_codigo and es_solo_codigo))
+    permitir_generar = reverse('generar_respuesta', args=[busqueda.id]) if puede_generar else None
 
     return JsonResponse({
         'fuente': fuente,

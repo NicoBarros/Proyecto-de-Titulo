@@ -79,10 +79,12 @@ def _coincide(termino, palabra):
     if largo_min >= LARGO_MINIMO_PREFIJO and (palabra.startswith(termino) or termino.startswith(palabra)):
         return True
     # Tolerancia a errores de tipeo (similitud difusa sin librerías externas)
-    if largo_min >= 4 and abs(len(termino) - len(palabra)) <= 2 and (termino[0] == palabra[0] or termino[:2] == palabra[:2]):
-        if SequenceMatcher(None, termino, palabra).ratio() >= 0.75:
-            return True
-    return False
+    return (
+        largo_min >= 4
+        and abs(len(termino) - len(palabra)) <= 2
+        and (termino[0] == palabra[0] or termino[:2] == palabra[:2])
+        and SequenceMatcher(None, termino, palabra).ratio() >= 0.75
+    )
 
 
 def detectar_cantidades(consulta):

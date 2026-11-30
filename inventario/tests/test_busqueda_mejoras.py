@@ -26,21 +26,18 @@ class CodigosInventarioTests(LeicaTestCase):
             codigo_inventario='LTV-001',
             nombre='Osciloscopio Digital',
             modelo='TBS1052B',
-            categoria=Equipo.Categoria.ELECTRONICA,
             estado=Equipo.Estado.DISPONIBLE,
         )
         self.eq2 = Equipo.objects.create(
             codigo_inventario='LTV-002',
             nombre='Osciloscopio Digital',
             modelo='TBS1052B',
-            categoria=Equipo.Categoria.ELECTRONICA,
             estado=Equipo.Estado.PRESTADO,
         )
         self.eq3 = Equipo.objects.create(
             codigo_inventario='TEL-100',
             nombre='Router Cisco',
             modelo='2901',
-            categoria=Equipo.Categoria.REDES,
             estado=Equipo.Estado.EN_MANTENIMIENTO,
         )
         codigos.invalidar_indice()
@@ -55,7 +52,6 @@ class CodigosInventarioTests(LeicaTestCase):
         self.assertEqual(equipos[0].id, self.eq1.id)
 
     def test_coincidencia_exacta_normalizada(self):
-        # minúsculas, sin guión, con espacios
         equipos, texto, solo_codigo = codigos.buscar_por_codigo('ltv001')
         self.assertTrue(solo_codigo)
         self.assertEqual(equipos[0].id, self.eq1.id)
@@ -75,7 +71,7 @@ class CodigosInventarioTests(LeicaTestCase):
 
     def test_codigo_dentro_de_frase(self):
         equipos, texto, solo_codigo = codigos.buscar_por_codigo('necesito el LTV-001 para la clase de mañana')
-        self.assertTrue(solo_codigo)  # Frase contiene palabras vacías, es solo consulta de código
+        self.assertTrue(solo_codigo)
         self.assertEqual(len(equipos), 1)
         self.assertEqual(equipos[0].id, self.eq1.id)
 
@@ -83,7 +79,6 @@ class CodigosInventarioTests(LeicaTestCase):
         eq_nuevo = Equipo.objects.create(
             codigo_inventario='NEW-999',
             nombre='Generador RF',
-            categoria=Equipo.Categoria.ELECTRONICA,
         )
         equipos, _, _ = codigos.buscar_por_codigo('NEW-999')
         self.assertEqual(len(equipos), 1)
@@ -94,21 +89,19 @@ class CodigosInventarioTests(LeicaTestCase):
         self.assertEqual(len(equipos), 0)
 
     def test_busqueda_vista_por_codigo_retorna_todos_los_estados(self):
-        # LTV-002 está PRESTADO, debe aparecer con su estado
         res = self.client.post(reverse('busqueda'), {'consulta': 'LTV-002'})
         self.assertEqual(res.status_code, 200)
         data = res.json()
-        self.assertEqual(data['fuente'], 'codigo')
+        self.assertEqual(data['fuente'], BusquedaIA.Fuente.CODIGO)
         self.assertEqual(len(data['resultados']), 1)
         self.assertEqual(data['resultados'][0]['codigo_inventario'], 'LTV-002')
-        self.assertEqual(data['resultados'][0]['estado'], Equipo.Estado.PRESTADO)
-        self.assertEqual(data['resultados'][0]['estado_label'], 'Prestado')
+        self.assertEqual(data['resultados'][0]['estado_raw'], Equipo.Estado.PRESTADO)
+        self.assertEqual(data['resultados'][0]['estado'], 'Prestado')
 
     def test_busqueda_mixta_codigo_y_descripcion(self):
         res = self.client.post(reverse('busqueda'), {'consulta': 'LTV-001 y un router cisco'})
         self.assertEqual(res.status_code, 200)
         data = res.json()
-        # Debe incluir LTV-001 primero por unidad
         self.assertTrue(len(data['resultados']) >= 1)
         self.assertEqual(data['resultados'][0]['codigo_inventario'], 'LTV-001')
 
@@ -174,7 +167,6 @@ class GuardrailTests(LeicaTestCase):
     @patch('inventario.rotador.RotadorKeys.obtener_cliente')
     def test_zona_gris_fallback_si_gemini_falla(self, mock_obtener):
         mock_obtener.return_value = (None, None)
-        # Con umbral intermedio (0.25 + 0.35) / 2 = 0.30
         dentro, motivo = guardrail.clasificar_alcance('zona gris alta', max_denso=0.32, max_bm25=0.0)
         self.assertTrue(dentro)
         self.assertEqual(motivo, 'zona_gris_umbral_intermedio_dentro')
@@ -193,17 +185,21 @@ class GuardrailTests(LeicaTestCase):
         self.assertEqual(data['resultados'], [])
         self.assertIn('mensaje', data)
 
-        # Verificar que BusquedaIA se registró con fuera_de_alcance=True
         busqueda = BusquedaIA.objects.get(id=data['busqueda'])
         self.assertTrue(busqueda.fuera_de_alcance)
         self.assertEqual(busqueda.fuente, BusquedaIA.Fuente.FUERA_DE_ALCANCE)
 
-        # kpi.brechas_busqueda y escaladas NO deben incluir esta búsqueda
         brechas = kpi.brechas_busqueda(dias=1)
         self.assertNotIn('???!!!', [b['consulta'] for b in brechas])
 
-        kpis = kpi.calcular_kpis_proyecto()
-        self.assertEqual(kpis['busqueda']['escaladas'], 0)
+        kpis = {k.clave: k.valor for k in kpi.calcular_kpis_proyecto()}
+        kpis_tasas = {
+            k: v for k, v in kpis.items()
+            if ('escal' in k or 'brecha' in k or 'busqueda' in k) and k != 'busqueda_segundos'
+        }
+        self.assertTrue(len(kpis_tasas) > 0)
+        for clave, valor in kpis_tasas.items():
+            self.assertIn(valor, (None, 0, 0.0), f'{clave} tuvo valor inesperado: {valor}')
 
 
 class RotadorKeysTests(LeicaTestCase):
@@ -229,17 +225,14 @@ class RotadorKeysTests(LeicaTestCase):
         k1 = rot.proxima_clave()
         self.assertEqual(k1.key, 'KEY_A111')
 
-        # Simular error 429
         class Dummy429(Exception):
             code = 429
 
         rot.reportar_error(k1, Dummy429('Resource exhausted'))
         self.assertGreater(k1.cooldown_hasta, 0.0)
 
-        # Próxima clave debe saltarse KEY_A111 y entregar KEY_B222
         k2 = rot.proxima_clave()
         self.assertEqual(k2.key, 'KEY_B222')
-        # Siguiente llamado vuelve a KEY_B222 porque A sigue en cooldown
         k3 = rot.proxima_clave()
         self.assertEqual(k3.key, 'KEY_B222')
 
@@ -254,7 +247,6 @@ class RotadorKeysTests(LeicaTestCase):
         rot.reportar_error(k_bad, Dummy403('API_KEY_INVALID'))
         self.assertTrue(k_bad.deshabilitada)
 
-        # Debe entregar únicamente la clave válida
         k_good = rot.proxima_clave()
         self.assertEqual(k_good.key, 'KEY_GOOD')
         k_next = rot.proxima_clave()
@@ -271,7 +263,6 @@ class RotadorKeysTests(LeicaTestCase):
 class MejorasRAGTests(LeicaTestCase):
 
     def test_coincide_con_tolerancia_a_tipeo(self):
-        # Término con error de tipeo menor
         self.assertTrue(rag._coincide('roter', 'router'))
         self.assertTrue(rag._coincide('multimtro', 'multimetro'))
         self.assertFalse(rag._coincide('auto', 'osciloscopio'))
