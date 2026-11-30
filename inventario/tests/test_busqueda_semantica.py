@@ -87,7 +87,8 @@ class BusquedaSemanticaTests(LeicaTestCase):
 
     def test_sin_coincidencias_usa_palabras_clave(self):
         data = self.buscar('silla')
-        self.assertEqual(data['fuente'], 'palabras_clave_local')
+        self.assertEqual(data['fuente'], 'fuera_de_alcance')
+        self.assertTrue(data.get('fuera_de_alcance'))
         self.assertEqual(data['resultados'], [])
 
     def test_si_el_modelo_falla_usa_palabras_clave(self):

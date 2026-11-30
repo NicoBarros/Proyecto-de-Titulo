@@ -2,13 +2,15 @@ import json
 import logging
 import math
 import re
+import time
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 
 from django.conf import settings
 
-from . import busqueda_semantica
+from . import busqueda_semantica, rotador
 
 logger = logging.getLogger(__name__)
 
@@ -22,12 +24,11 @@ BM25_B = 0.75
 LARGO_MINIMO_PREFIJO = 4
 
 TEMPERATURA = 0.2
-MAX_TOKENS_RESPUESTA = 1024
 LARGO_MAXIMO_RESPUESTA = 600
-ESPERA_MAXIMA_MS = 20000
 
 HIBRIDA = 'hibrida_local'
 LEXICA = 'palabras_clave_local'
+CODIGO = 'codigo_local'
 
 GENERADA = 'generada'
 DESCARTADA = 'descartada'
@@ -42,6 +43,7 @@ TOKEN = re.compile(r'[a-z]+|\d+')
 CITA = re.compile(r'\[E(\d+)\]')
 CORREO = re.compile(r'[\w.+-]+@[\w-]+\.[\w.-]+')
 OBJETO_JSON = re.compile(r'\{.*\}', re.DOTALL)
+CANTIDAD_REGEX = re.compile(r'\b(\d+)\s+([a-zA-ZáéíóúÁÉÍÓÚñÑ]+)', re.IGNORECASE)
 
 INSTRUCCIONES = """Eres el asistente del laboratorio LEICA de INACAP Sede Valdivia y recomiendas equipos del inventario.
 Recibirás fragmentos del catálogo, cada uno con un identificador entre corchetes como [E1], y la necesidad de un usuario.
@@ -73,9 +75,30 @@ def terminos(texto):
 def _coincide(termino, palabra):
     if termino == palabra:
         return True
-    if min(len(termino), len(palabra)) < LARGO_MINIMO_PREFIJO:
-        return False
-    return palabra.startswith(termino) or termino.startswith(palabra)
+    largo_min = min(len(termino), len(palabra))
+    if largo_min >= LARGO_MINIMO_PREFIJO and (palabra.startswith(termino) or termino.startswith(palabra)):
+        return True
+    # Tolerancia a errores de tipeo (similitud difusa sin librerías externas)
+    if largo_min >= 4 and abs(len(termino) - len(palabra)) <= 2:
+        if termino[0] == palabra[0] or termino[:2] == palabra[:2]:
+            if SequenceMatcher(None, termino, palabra).ratio() >= 0.75:
+                return True
+    return False
+
+
+def detectar_cantidades(consulta):
+    """Detecta menciones de cantidades en la consulta (ej: '3 routers', '2 osciloscopios')."""
+    cantidades = {}
+    for cant_str, sustantivo in CANTIDAD_REGEX.findall(consulta or ''):
+        try:
+            n = int(cant_str)
+            if 0 < n <= 100:
+                t = _sin_tildes(sustantivo)
+                if t not in PALABRAS_VACIAS:
+                    cantidades[t] = n
+        except ValueError:
+            continue
+    return cantidades
 
 
 def _representantes(equipos):
@@ -125,6 +148,11 @@ def recuperar(consulta, disponibles, maximo=MAX_RESULTADOS):
             densos = busqueda_semantica.buscar(consulta, disponibles, maximo)
         except Exception as e:
             logger.warning('Falló la recuperación semántica (%s). Se usa solo la recuperación léxica.', e)
+
+    # Si ninguno supera el umbral absoluto, no devolvemos nada
+    if not densos and not lexicos:
+        return [], LEXICA
+
     puntaje = Counter()
     for posicion, equipo in enumerate(densos, start=1):
         puntaje[equipo.id] += PESO_DENSO / (RRF_K + posicion)
@@ -181,6 +209,8 @@ def _completar_citas(respuesta, nombres, citas):
 
 
 def verificar(texto, nombres):
+    if not isinstance(texto, str):
+        return Generacion(DESCARTADA)
     total = len(nombres)
     coincidencia = OBJETO_JSON.search(texto or '')
     try:
@@ -212,33 +242,78 @@ def _mensaje(consulta, lineas):
 
 
 def generar(consulta, contexto, disponibles):
-    from google import genai
+    rot = rotador.obtener_rotador()
+    timeout_ms = getattr(settings, 'GEMINI_TIMEOUT_MS', 2200)
+    max_tokens = getattr(settings, 'GEMINI_MAX_TOKENS', 250)
+
+    # Intentar obtener cliente reutilizado con la rotación de keys
+    cliente, estado_key = rot.obtener_cliente(timeout_ms=timeout_ms)
+    if not cliente:
+        # Si no hay cliente vía rotador, intentar compatibilidad con genai directo si GEMINI_API_KEY existe
+        if not getattr(settings, 'GEMINI_API_KEY', ''):
+            return Generacion()
+        try:
+            from google import genai
+            from google.genai import types
+            cliente = genai.Client(api_key=settings.GEMINI_API_KEY, http_options=types.HttpOptions(timeout=timeout_ms))
+        except Exception:
+            return Generacion()
+
     from google.genai import types
     from google.genai.errors import APIError
 
+    # Configuración de generación con thinking desactivado y tokens acotados
     configuracion = types.GenerateContentConfig(
         system_instruction=INSTRUCCIONES,
         temperature=TEMPERATURA,
-        max_output_tokens=MAX_TOKENS_RESPUESTA,
+        max_output_tokens=max_tokens,
         response_mime_type='application/json',
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        thinking_config=types.ThinkingConfig(thinking_budget=0),
     )
     mensaje = _mensaje(consulta, fragmentos(contexto, disponibles))
+
+    inicio_tiempo = time.perf_counter()
+    presupuesto_s = timeout_ms / 1000.0
+
     try:
-        cliente = genai.Client(
-            api_key=settings.GEMINI_API_KEY, http_options=types.HttpOptions(timeout=ESPERA_MAXIMA_MS),
+        respuesta = cliente.models.generate_content(
+            model=settings.GEMINI_MODELO, contents=mensaje, config=configuracion,
         )
-        try:
-            respuesta = cliente.models.generate_content(
-                model=settings.GEMINI_MODELO, contents=mensaje, config=configuracion,
-            )
-        except APIError as e:
+    except APIError as e:
+        if estado_key:
+            rot.reportar_error(estado_key, e)
+
+        tiempo_usado = time.perf_counter() - inicio_tiempo
+        # Si el error es 429 (cuota agotada), rotar a la siguiente clave dentro del presupuesto
+        if e.code == 429 and tiempo_usado < presupuesto_s:
+            restante_ms = int((presupuesto_s - tiempo_usado) * 1000)
+            otro_cliente, otra_key = rot.obtener_cliente(timeout_ms=restante_ms)
+            if otro_cliente:
+                try:
+                    respuesta = otro_cliente.models.generate_content(
+                        model=settings.GEMINI_MODELO, contents=mensaje, config=configuracion,
+                    )
+                    return verificar(respuesta.text, [e.nombre for e in contexto])
+                except Exception as err_rot:
+                    rot.reportar_error(otra_key, err_rot)
+                    return Generacion()
+
+        # Ante otros errores de API (ej: 5xx, 404 modelo no disponible), usar modelo de respaldo
+        if e.code != 429 and tiempo_usado < presupuesto_s:
             logger.warning('El modelo %s no respondió (%s). Se usa %s.', settings.GEMINI_MODELO, e.code,
                            settings.GEMINI_MODELO_RESPALDO)
-            respuesta = cliente.models.generate_content(
-                model=settings.GEMINI_MODELO_RESPALDO, contents=mensaje, config=configuracion,
-            )
+            try:
+                respuesta = cliente.models.generate_content(
+                    model=settings.GEMINI_MODELO_RESPALDO, contents=mensaje, config=configuracion,
+                )
+            except Exception as e_respaldo:
+                logger.warning('Falló modelo de respaldo (%s).', e_respaldo)
+                return Generacion()
+        else:
+            return Generacion()
     except Exception as e:
         logger.warning('Falló la generación con Gemini (%s). Se muestran solo los equipos recuperados.', e)
         return Generacion()
+
     return verificar(respuesta.text, [e.nombre for e in contexto])

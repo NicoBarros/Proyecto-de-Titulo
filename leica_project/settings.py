@@ -17,8 +17,14 @@ env = environ.Env(
     SECURE_SSL_REDIRECT=(bool, True),
     DOMINIO_INSTITUCIONAL=(str, 'inacapmail.cl'),
     GEMINI_API_KEY=(str, ''),
+    GEMINI_API_KEYS=(list, []),
     GEMINI_MODELO=(str, 'gemini-3.5-flash-lite'),
     GEMINI_MODELO_RESPALDO=(str, 'gemini-3.1-flash-lite'),
+    GUARDRAIL_UMBRAL_BAJO=(float, 0.25),
+    GUARDRAIL_UMBRAL_ALTO=(float, 0.35),
+    GUARDRAIL_TIMEOUT_MS=(int, 1200),
+    GEMINI_TIMEOUT_MS=(int, 2200),
+    GEMINI_MAX_TOKENS=(int, 250),
     IA_CONSULTAS_POR_HORA=(int, 20),
     BUSQUEDA_SEMANTICA=(bool, False),
     MODELOS_DIR=(str, str(BASE_DIR / 'modelos')),
@@ -209,7 +215,18 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 DOMINIO_INSTITUCIONAL = env('DOMINIO_INSTITUCIONAL')
-GEMINI_API_KEY = env('GEMINI_API_KEY')
+_keys_lista = env.list('GEMINI_API_KEYS', default=[])
+_key_unica = env('GEMINI_API_KEY', default='')
+GEMINI_API_KEYS = [k.strip() for k in _keys_lista if k.strip()]
+if _key_unica and _key_unica.strip() and _key_unica.strip() not in GEMINI_API_KEYS:
+    GEMINI_API_KEYS.append(_key_unica.strip())
+GEMINI_API_KEY = GEMINI_API_KEYS[0] if GEMINI_API_KEYS else ''
+
+GUARDRAIL_UMBRAL_BAJO = env('GUARDRAIL_UMBRAL_BAJO')
+GUARDRAIL_UMBRAL_ALTO = env('GUARDRAIL_UMBRAL_ALTO')
+GUARDRAIL_TIMEOUT_MS = env('GUARDRAIL_TIMEOUT_MS')
+GEMINI_TIMEOUT_MS = env('GEMINI_TIMEOUT_MS')
+GEMINI_MAX_TOKENS = env('GEMINI_MAX_TOKENS')
 GEMINI_MODELO = env('GEMINI_MODELO')
 GEMINI_MODELO_RESPALDO = env('GEMINI_MODELO_RESPALDO')
 IA_CONSULTAS_POR_HORA = env('IA_CONSULTAS_POR_HORA')

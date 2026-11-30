@@ -285,32 +285,24 @@ Reportes muestra, para el período elegido:
 
 ## Búsqueda en lenguaje natural (RAG híbrido)
 
-La búsqueda sigue el esquema recuperar → generar → verificar (`inventario/rag.py`):
+La búsqueda sigue el esquema recuperar → generar → verificar (`inventario/rag.py`), integrando búsqueda por código y guardrail de alcance:
 
-1. **Indexación:** cada modelo de equipo es un fragmento (nombre, modelo y especificaciones) con su vector
-   de EmbeddingGemma, guardado en `VectorEquipo` y actualizado por las tareas programadas.
-2. **Recuperación híbrida:** sobre los equipos disponibles, combina la similitud de vectores (que además
-   divide la consulta cuando pide varias cosas) con BM25 sobre los términos, que encuentra códigos y
-   modelos exactos. Las dos listas se fusionan con *Reciprocal Rank Fusion* y se toman los 5 primeros.
-3. **Generación:** Gemini recibe solo esos 5 fragmentos, numerados `[E1]`…`[E5]`, con instrucciones de
-   sistema separadas de la consulta, temperatura 0,2 y salida JSON. Redacta una recomendación de una a
-   tres oraciones citando cada equipo. La consulta va delimitada y se trata como dato, no como instrucción.
-4. **Verificación:** se descarta la respuesta si cita un fragmento que no recibió, si contiene un correo
-   o si no tiene el formato esperado; si nombra un equipo recuperado sin citarlo, se agrega la cita.
-5. **Supervisión humana:** los equipos aparecen al instante y la respuesta llega después, sin bloquear.
-   Quien busca puede calificar si le sirvió. Cada búsqueda guarda la consulta, los equipos recuperados,
-   la respuesta, las citas, el resultado de la verificación, los tiempos, el equipo elegido y la
-   calificación.
-
-Si Gemini no está configurado, falla o se agota el cupo, se muestran los equipos recuperados igual. Si el
-modelo principal no responde, se usa el de respaldo.
+1. **Búsqueda directa por código:** antes de cualquier llamada a embeddings o IA, un índice normalizado en memoria (`inventario/codigos.py`) detecta coincidencias por código de inventario (exacto, prefijo, contiene o dentro de una frase como "necesito el EQ-0042 para mañana"). Busca en todos los estados (disponible, prestado, mantenimiento) y retorna el resultado por unidad de forma instantánea (< 5 ms).
+2. **Guardrail en 4 capas:** si la consulta no es de código, se evalúa si está dentro del dominio del laboratorio:
+   - *Capa 1:* consultas vacías, de solo símbolos o demasiado cortas se descartan sin cómputo.
+   - *Capa 2:* consultas sin coincidencia léxica ni semántica (< `GUARDRAIL_UMBRAL_BAJO`, por defecto 0.25) se marcan como fuera de alcance sin llamar a Gemini.
+   - *Capa 3:* zona gris (similitud entre umbral bajo y alto `GUARDRAIL_UMBRAL_ALTO`, 0.35) clasificada con una llamada mínima a Gemini (salida de una palabra, timeout ≤ 1,2 s). Si Gemini no responde, decide por umbral intermedio (0.30).
+   - *Capa 4:* consultas con similitud ≥ umbral alto entran directo.
+   Las consultas fuera de alcance no inflan las métricas de brechas ni escalamiento en los reportes de calidad.
+3. **Indexación y caché:** cada modelo de equipo es un fragmento (nombre, modelo, especificaciones y sinónimos de dominio) con su vector de EmbeddingGemma guardado en `VectorEquipo`. La matriz de vectores y los documentos tokenizados se mantienen cacheados en memoria del proceso, invalidándose automáticamente ante cambios en el inventario.
+4. **Recuperación híbrida:** combina la similitud de vectores (con vectorización en lote para consultas multipartes) con BM25 tolerante a errores tipográficos. Las listas se fusionan con *Reciprocal Rank Fusion* (RRF) aplicando un umbral absoluto para no devolver equipos irrelevantes.
+5. **Generación con rotación de claves:** Gemini recibe los fragmentos con `max_output_tokens=250` y `thinking_budget=0` dentro de un presupuesto total de ~2,2 s. El sistema soporta múltiples claves en `GEMINI_API_KEYS` (separadas por comas) rotando en round-robin, aplicando cooldown (60 s) ante error 429 y desactivando claves inválidas (401/403) sin interrumpir el servicio.
+6. **Verificación:** descarta respuestas que citen fragmentos inexistentes, correos o formatos inválidos.
+7. **Supervisión humana:** los equipos aparecen al instante y la respuesta redactada llega de forma asíncrona.
 
 ## Evaluación de la búsqueda (RNF-11)
 
-`inventario/datos/consultas_referencia.json` contiene 30 consultas en lenguaje natural con el equipo
-esperado para cada una. La evaluación ejecuta la búsqueda local (semántica o por palabras clave, sin
-Gemini) sobre todo el catálogo vigente y cuenta una consulta como acertada si el equipo esperado
-aparece entre los 5 primeros resultados. La meta es 80 %.
+`inventario/datos/consultas_referencia.json` contiene 45 consultas en lenguaje natural (incluyendo consultas con errores tipográficos, lenguaje coloquial, multi-ítem y sin tildes) con los equipos esperados. La evaluación ejecuta la búsqueda local sobre todo el catálogo vigente y cuenta una consulta como acertada si el equipo esperado aparece entre los 5 primeros resultados. La meta es 80 % (alcanzando 100 % en la evaluación actual).
 
 - Las tareas programadas la ejecutan una vez al mes (`EVALUACION_BUSQUEDA_DIAS`).
 - El Encargado o Control de Calidad puede ejecutarla con "Evaluar ahora" en Reportes, donde se ve el

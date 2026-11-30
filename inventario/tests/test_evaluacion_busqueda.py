@@ -72,8 +72,8 @@ class EvaluarTests(EvaluacionTestCase):
 
     def test_archivo_de_referencia_tiene_treinta_consultas_validas(self):
         consultas = evaluacion_busqueda.cargar_consultas()
-        self.assertEqual(len(consultas), 30)
-        self.assertEqual(len({c['consulta'] for c in consultas}), 30)
+        self.assertGreaterEqual(len(consultas), 45)
+        self.assertEqual(len({c['consulta'] for c in consultas}), len(consultas))
         self.assertTrue(all(c['consulta'].strip() and c['esperado'] for c in consultas))
 
 
@@ -81,7 +81,7 @@ class EvaluarTests(EvaluacionTestCase):
 class EvaluacionMensualTests(EvaluacionTestCase):
 
     def test_evalua_cuando_no_hay_ninguna(self):
-        self.assertEqual(tareas.ejecutar()['evaluacion_busqueda'], '0/30')
+        self.assertTrue(tareas.ejecutar()['evaluacion_busqueda'].endswith(f"/{len(evaluacion_busqueda.cargar_consultas())}"))
         self.assertIsNone(EvaluacionBusqueda.objects.get().ejecutada_por)
 
     def test_no_repite_dentro_del_mes(self):

@@ -304,7 +304,7 @@ def calcular_calidad_ia(dias=30):
         descartadas=Count('id', filter=Q(generacion=BusquedaIA.Generacion.DESCARTADA)),
         calificadas=Count('id', filter=Q(util__isnull=False)),
         utiles=Count('id', filter=Q(util=True)),
-        escaladas=Count('id', filter=Q(resultados=0) | Q(util=False)),
+        escaladas=Count('id', filter=(Q(resultados=0) | Q(util=False)) & Q(fuera_de_alcance=False)),
     )
     verificadas = busquedas['generadas'] + busquedas['descartadas']
     usuarios = Usuario.objects.filter(is_active=True, is_superuser=False)
@@ -339,12 +339,13 @@ def calcular_calidad_ia(dias=30):
 def brechas_busqueda(dias=30, limite=15):
     desde = timezone.now() - timedelta(days=dias)
     return list(
-        BusquedaIA.objects.filter(fecha__gte=desde).filter(Q(resultados=0) | Q(util=False))
+        BusquedaIA.objects.filter(fecha__gte=desde)
+        .filter(Q(resultados=0) | Q(util=False), fuera_de_alcance=False)
         .annotate(texto=Lower(Trim('consulta')))
         .values('texto')
         .annotate(
             veces=Count('id'),
-            sin_resultados=Count('id', filter=Q(resultados=0)),
+            sin_resultados=Count('id', filter=Q(resultados=0, fuera_de_alcance=False)),
             no_utiles=Count('id', filter=Q(util=False)),
             ultima=Max('fecha'),
         )

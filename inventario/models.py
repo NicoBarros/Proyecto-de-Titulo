@@ -405,6 +405,8 @@ class BusquedaIA(models.Model):
         SEMANTICA = 'semantica_local', 'Búsqueda semántica'
         GEMINI = 'ia_gemini', 'Gemini'
         PALABRAS_CLAVE = 'palabras_clave_local', 'Palabras clave'
+        CODIGO = 'codigo_local', 'Código de inventario'
+        FUERA_DE_ALCANCE = 'fuera_de_alcance', 'Fuera de alcance'
 
     class Generacion(models.TextChoices):
         GENERADA = 'generada', 'Generada'
@@ -417,6 +419,10 @@ class BusquedaIA(models.Model):
     )
     consulta = models.CharField(max_length=500)
     fuente = models.CharField(max_length=30, choices=Fuente.choices)
+    fuera_de_alcance = models.BooleanField(
+        default=False, verbose_name='Fuera de alcance',
+        help_text='Indica si la consulta fue clasificada como fuera del dominio del laboratorio',
+    )
     resultados = models.PositiveIntegerField(default=0)
     duracion_ms = models.PositiveIntegerField(default=0, verbose_name='Duración (ms)')
     reformulacion = models.BooleanField(

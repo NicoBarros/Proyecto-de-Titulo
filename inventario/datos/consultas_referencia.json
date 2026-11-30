@@ -184,5 +184,100 @@
     "esperado": [
       "Radio portátil"
     ]
+  },
+  {
+    "consulta": "multimetro digital para medir senal continua",
+    "esperado": [
+      "Multímetro"
+    ]
+  },
+  {
+    "consulta": "roter para practica de routing ccna",
+    "esperado": [
+      "Router"
+    ]
+  },
+  {
+    "consulta": "osciloscpio para ver pulsos de reloj",
+    "esperado": [
+      "Osciloscopio"
+    ]
+  },
+  {
+    "consulta": "algo pa soldar con estaño",
+    "esperado": [
+      "Estación de soldadura"
+    ]
+  },
+  {
+    "consulta": "aparato para medir cuanta corriente pasa por el enchufe",
+    "esperado": [
+      "Pinza amperimétrica",
+      "Multímetro"
+    ]
+  },
+  {
+    "consulta": "antena para mandar internet al otro lado del patio",
+    "esperado": [
+      "LiteBeam",
+      "Access Point"
+    ]
+  },
+  {
+    "consulta": "un switch y un router para conectar los pcs",
+    "esperado": [
+      "Switch",
+      "Router"
+    ]
+  },
+  {
+    "consulta": "cautin y fuente de poder para armar la placa",
+    "esperado": [
+      "Estación de soldadura",
+      "Fuente de poder"
+    ]
+  },
+  {
+    "consulta": "generador de senales para probar circuito",
+    "esperado": [
+      "Generador de funciones"
+    ]
+  },
+  {
+    "consulta": "camara para vigilar la entrada del laboratorio",
+    "esperado": [
+      "Cámara IP"
+    ]
+  },
+  {
+    "consulta": "pantalla para proyectar las diapositivas de la clase",
+    "esperado": [
+      "Proyector"
+    ]
+  },
+  {
+    "consulta": "fusionadpra de fibra",
+    "esperado": [
+      "Fusionadora"
+    ]
+  },
+  {
+    "consulta": "plaquita para hacer cosas con wifi y bluetooth",
+    "esperado": [
+      "ESP32"
+    ]
+  },
+  {
+    "consulta": "swich que de energia por ethernet",
+    "esperado": [
+      "Switch",
+      "PoE"
+    ]
+  },
+  {
+    "consulta": "compu chiquito para dejar corriendo un script de python",
+    "esperado": [
+      "Raspberry"
+    ]
   }
 ]
