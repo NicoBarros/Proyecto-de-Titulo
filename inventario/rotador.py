@@ -54,10 +54,7 @@ class RotadorKeys:
             self._inicializar(keys_actuales)
 
     def _inicializar(self, keys=None):
-        if keys is None:
-            lista = self._obtener_keys_settings()
-        else:
-            lista = keys
+        lista = self._obtener_keys_settings() if keys is None else keys
 
         self._keys = [
             EstadoKey(key=k.strip(), enmascarada=enmascarar(k.strip()))

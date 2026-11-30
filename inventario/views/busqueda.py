@@ -206,8 +206,6 @@ def busqueda_view(request):
     if equipos_codigo:
         ids_codigo = {e.id for e in equipos_codigo}
         contexto = equipos_codigo + [e for e in contexto_desc if e.id not in ids_codigo]
-        resultados_cod = [_resultado(e, 1, None, por_unidad=True) for e in equipos_codigo]
-        resultados_desc = _agrupar([e for e in contexto_desc if e.id not in ids_codigo], disponibles, None, cantidades=cantidades)
         fuente = BusquedaIA.Fuente.CODIGO if not contexto_desc else fuente_desc
     else:
         contexto = contexto_desc

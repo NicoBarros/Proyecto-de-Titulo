@@ -10,12 +10,13 @@ MENSAJE_FUERA_DE_ALCANCE = (
     'Puedes buscar equipos por nombre, tipo, marca, código o describiendo lo que necesitas hacer.'
 )
 
-PROMPT_CLASIFICADOR = """Eres un clasificador de dominio para el inventario de un laboratorio de telecomunicaciones y electrónica de INACAP.
-Determina si la consulta busca herramientas, equipos, instrumentos de medición, componentes, redes, informática o necesidades académicas afines al laboratorio.
-Responde estrictamente con una sola palabra: DENTRO o FUERA.
-
-Consulta: <<<{necesidad}>>>"""
-
+PROMPT_CLASIFICADOR = (
+    'Eres un clasificador de dominio para el inventario de un laboratorio de telecomunicaciones y electrónica de INACAP.\n'
+    'Determina si la consulta busca herramientas, equipos, instrumentos de medición, componentes, redes, informática '
+    'o necesidades académicas afines al laboratorio.\n'
+    'Responde estrictamente con una sola palabra: DENTRO o FUERA.\n\n'
+    'Consulta: <<<{necesidad}>>>'
+)
 
 def es_consulta_vacia_o_simbolos(consulta):
     texto = (consulta or '').strip()

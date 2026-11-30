@@ -67,7 +67,7 @@ class IndiceCodigos:
         tokens_usados = set()
 
         # Probar tokens individuales exactos
-        for idx, (t_orig, t_norm) in enumerate(zip(tokens_originales, tokens_norm, strict=True)):
+        for idx, (_t_orig, t_norm) in enumerate(zip(tokens_originales, tokens_norm, strict=True)):
             if len(t_norm) >= 2 and t_norm in self.por_codigo_norm:
                 for eq in self.por_codigo_norm[t_norm]:
                     if eq not in coincidencias_exactas:
