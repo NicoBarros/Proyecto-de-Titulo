@@ -1,7 +1,6 @@
 import logging
 import threading
 import time
-import unittest.mock
 from dataclasses import dataclass, field
 
 from django.conf import settings
@@ -9,6 +8,7 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 COOLDOWN_DEFECTO = 60.0
+TIMEOUT_MINIMO_GOOGLE_MS = 10000
 
 
 @dataclass
@@ -87,29 +87,22 @@ class RotadorKeys:
             return None
 
     def obtener_cliente(self, timeout_ms=None):
-        """
-        Retorna (cliente, estado_key) reutilizando la instancia de genai.Client.
-        """
         k = self.proxima_clave()
         if not k:
             return None, None
+        try:
+            from google import genai
+            from google.genai import types
 
-        from google import genai
-        es_mock = isinstance(genai.Client, (unittest.mock.Mock, unittest.mock.MagicMock))
-
-        if es_mock or k.cliente is None:
-            try:
-                from google.genai import types
-                opts = types.HttpOptions(timeout=timeout_ms) if timeout_ms else None
-                cliente = genai.Client(api_key=k.key, http_options=opts)
-                if not es_mock:
-                    k.cliente = cliente
-                return cliente, k
-            except Exception as e:
-                logger.error('Error al inicializar cliente genai con clave %s: %s', k.enmascarada, e)
-                k.deshabilitada = True
-                return None, None
-        return k.cliente, k
+            timeout_efectivo = max(TIMEOUT_MINIMO_GOOGLE_MS, int(timeout_ms)) if timeout_ms else TIMEOUT_MINIMO_GOOGLE_MS
+            retry_opts = types.HttpRetryOptions(attempts=1) if hasattr(types, 'HttpRetryOptions') else None
+            opts = types.HttpOptions(timeout=timeout_efectivo, retry_options=retry_opts)
+            cliente = genai.Client(api_key=k.key, http_options=opts)
+            return cliente, k
+        except Exception as e:
+            logger.error('Error al inicializar cliente genai con clave %s: %s', k.enmascarada, e)
+            k.deshabilitada = True
+            return None, None
 
     def reportar_error(self, k, error):
         """
@@ -126,8 +119,10 @@ class RotadorKeys:
         if codigo in (401, 403) or 'api_key_invalid' in mensaje or 'forbidden' in mensaje or 'not allowed by policy' in mensaje:
             with self._candado:
                 k.deshabilitada = True
-            logger.warning('Clave Gemini %s deshabilitada por error de autenticación/permisos (%s: %s).',
-                           k.enmascarada, codigo, error)
+            logger.warning(
+                'Clave Gemini %s deshabilitada por error de autenticación/permisos (%s: %s).',
+                k.enmascarada, codigo, error,
+            )
             return
 
         # Errores de cuota / tasa (429)
@@ -141,8 +136,10 @@ class RotadorKeys:
                     cooldown = COOLDOWN_DEFECTO
             with self._candado:
                 k.cooldown_hasta = time.monotonic() + cooldown
-            logger.warning('Clave Gemini %s puesta en cooldown por %.1f s (%s: %s).',
-                           k.enmascarada, cooldown, codigo, error)
+            logger.warning(
+                'Clave Gemini %s puesta en cooldown por %.1f s (%s: %s).',
+                k.enmascarada, cooldown, codigo, error,
+            )
             return
 
     def reiniciar(self, keys=None):
