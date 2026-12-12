@@ -163,9 +163,9 @@ class RegistroConFechaTests(LeicaTestCase):
         wb = Workbook()
         ws = wb.active
         ws.title = 'Equipos'
-        ws.append(['Código', 'Nombre', 'Fecha de adquisición'])
-        ws.append(['IM-1', 'Osciloscopio', datetime(2015, 5, 20)])
-        ws.append(['IM-2', 'Router', '03-02-' + str(timezone.localdate().year - 1)])
+        ws.append(['Código', 'Nombre', 'Modelo', 'Especificaciones', 'Ubicación', 'Estado', 'Valor de adquisición', 'Fecha de adquisición'])
+        ws.append(['IM-1', 'Osciloscopio', 'TBS1052B', '50 MHz', 'Sala 1', 'Disponible', 450000, datetime(2015, 5, 20)])
+        ws.append(['IM-2', 'Router', '2901', '24 puertos', 'Sala 2', 'Disponible', 250000, '03-02-' + str(timezone.localdate().year - 1)])
         salida = BytesIO()
         wb.save(salida)
         self.client.post('/inventario/importar/', {'archivo': SimpleUploadedFile('i.xlsx', salida.getvalue())})
@@ -177,9 +177,9 @@ class RegistroConFechaTests(LeicaTestCase):
         wb = Workbook()
         ws = wb.active
         ws.title = 'Equipos'
-        ws.append(['Código', 'Nombre', 'Fecha de adquisición'])
+        ws.append(['Código', 'Nombre', 'Modelo', 'Especificaciones', 'Ubicación', 'Estado', 'Valor de adquisición', 'Fecha de adquisición'])
         for i in range(3):
-            ws.append([f'IM-{i}', 'Router antiguo', datetime(2015, 1, 1 + i)])
+            ws.append([f'IM-{i}', 'Router antiguo', '2901', '24 puertos', 'Bodega', 'Disponible', 120000, datetime(2015, 1, 1 + i)])
         salida = BytesIO()
         wb.save(salida)
         with self.captureOnCommitCallbacks(execute=True):

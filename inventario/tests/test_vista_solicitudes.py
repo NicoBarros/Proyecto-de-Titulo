@@ -33,7 +33,7 @@ class ItemsRepetidosTests(LeicaTestCase):
 
     def pedir(self, items, cantidades):
         inicio = timezone.now() + timedelta(days=1)
-        self.client.force_login(self.estudiante)
+        self.client.force_login(self.docente)
         return self.client.post('/solicitudes/', {
             'item[]': items, 'cantidad[]': cantidades, 'lugar_uso': 'dentro_sede',
             'horario_inicio': fmt(inicio), 'horario_fin': fmt(inicio + timedelta(hours=2)),
@@ -53,6 +53,6 @@ class ItemsRepetidosTests(LeicaTestCase):
 
     def test_insumo_agotado_queda_marcado(self):
         self.crear_insumo('Agotado', cantidad=0)
-        self.client.force_login(self.estudiante)
+        self.client.force_login(self.docente)
         self.assertContains(self.client.get('/solicitudes/'), 'data-agotado="1" disabled')
 

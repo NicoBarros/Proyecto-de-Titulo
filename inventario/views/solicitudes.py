@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from .. import servicios
+from ..decorators import role_required
 from ..models import Equipo, Insumo, Solicitud, Usuario
 
 
@@ -40,10 +41,13 @@ def _crear(request):
         messages.success(request, 'Solicitud (Kit) creada correctamente.')
 
 
-def _accion(request, puede_aprobar):
+def _accion(request, puede_aprobar, puede_entregar):
     accion = request.POST.get('accion')
-    if not puede_aprobar and accion != 'cancelar':
-        messages.error(request, 'No tienes permiso para aprobar solicitudes.')
+    if accion in ('aprobar', 'rechazar') and not puede_aprobar:
+        messages.error(request, 'No tienes permiso para aprobar o rechazar solicitudes.')
+        return
+    if accion in ('entregar', 'devolver') and not puede_entregar:
+        messages.error(request, 'Solo el Encargado de Laboratorio o Control de Calidad pueden entregar o recibir equipos.')
         return
     try:
         servicios.aplicar_accion_solicitud(request.user, request.POST.get('solicitud_id'), accion, request.POST)
@@ -57,16 +61,19 @@ def _accion(request, puede_aprobar):
 
 
 @login_required
+@role_required(*Usuario.ROLES_OPERATIVOS_SOLICITUDES)
 def solicitudes_view(request):
     Solicitud.marcar_atrasadas()
     puede_aprobar = request.user.rol in Usuario.ROLES_APROBADORES or request.user.is_superuser
+    puede_entregar = request.user.rol in Usuario.ROLES_ENTREGAS or request.user.is_superuser
+    puede_solicitar = request.user.rol in Usuario.ROLES_SOLICITANTES or request.user.is_superuser
     puede_representar = request.user.rol in Usuario.ROLES_REPRESENTANTES
 
     if request.method == 'POST':
         if 'item[]' in request.POST:
             _crear(request)
         elif 'accion' in request.POST:
-            _accion(request, puede_aprobar)
+            _accion(request, puede_aprobar, puede_entregar)
         return redirect('solicitudes')
 
     solicitudes = (
@@ -85,6 +92,8 @@ def solicitudes_view(request):
         'equipos': Equipo.objects.filter(estado=Equipo.Estado.DISPONIBLE),
         'insumos': Insumo.objects.all(),
         'puede_aprobar': puede_aprobar,
+        'puede_entregar': puede_entregar,
+        'puede_solicitar': puede_solicitar,
         'equipo_preseleccionado': request.GET.get('equipo', ''),
         'estudiantes': estudiantes,
         'ahora': timezone.now(),

@@ -52,11 +52,57 @@ class PermisosPorRolTests(LeicaTestCase):
         else:
             self.assertIn(r.status_code, (302, 403), f'{usuario.rol} NO deberia acceder a {url}')
 
-    def test_mantenimiento_solo_encargado_calidad_director(self):
-        for u, ok in [(self.encargado, True), (self.calidad, True), (self.director, True),
+    def test_mantenimiento_solo_encargado_y_calidad(self):
+        for u, ok in [(self.encargado, True), (self.calidad, True), (self.director, False),
                       (self.docente, False), (self.estudiante, False), (self.comite, False)]:
             with self.subTest(rol=u.rol):
                 self.assertAcceso(u, '/mantenimiento/', ok)
+
+    def test_comite_ejecutivo_solo_lectura_sin_solicitudes(self):
+        self.assertAcceso(self.comite, '/solicitudes/', False)
+        self.assertAcceso(self.comite, '/reportes/', True)
+        self.assertAcceso(self.comite, '/inventario/', True)
+
+    def test_estudiante_no_puede_crear_solicitud_directamente(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from inventario.models import Solicitud
+
+        eq = self.crear_equipo()
+        inicio = (timezone.now() + timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M')
+        fin = (timezone.now() + timedelta(hours=4)).strftime('%Y-%m-%dT%H:%M')
+        self.client.force_login(self.estudiante)
+        self.client.post('/solicitudes/', {
+            'item[]': [f'equipo:{eq.id}'], 'cantidad[]': ['1'],
+            'horario_inicio': inicio, 'horario_fin': fin, 'lugar_uso': 'dentro_sede',
+        })
+        self.assertFalse(Solicitud.objects.exists())
+
+    def test_director_aprueba_pero_no_entrega_ni_devuelve(self):
+        eq = self.crear_equipo()
+        s = self.crear_solicitud(self.docente, equipos=[eq])
+        self.client.force_login(self.director)
+        self.accion_solicitud(s, 'aprobar')
+        s.refresh_from_db()
+        self.assertEqual(s.estado, 'aprobada')
+
+        # Director no puede entregar físicamente el equipo
+        self.accion_solicitud(s, 'entregar')
+        s.refresh_from_db()
+        self.assertEqual(s.estado, 'aprobada')
+
+        # Encargado sí entrega y recibe devolución
+        self.client.force_login(self.encargado)
+        self.accion_solicitud(s, 'entregar')
+        s.refresh_from_db()
+        self.assertEqual(s.estado, 'entregada')
+
+        self.client.force_login(self.director)
+        self.accion_solicitud(s, 'devolver')
+        s.refresh_from_db()
+        self.assertEqual(s.estado, 'entregada')
 
     def test_importacion_csv_ya_no_existe(self):
         self.client.force_login(self.encargado)

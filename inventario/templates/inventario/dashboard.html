@@ -176,9 +176,11 @@
         <i class="bi bi-lightning-fill me-2"></i>Acciones Rápidas
       </div>
       <div class="card-body d-flex flex-column gap-3">
+        {% if user.rol not in 'estudiante,comite_ejecutivo' or user.is_superuser %}
         <a href="{% url 'solicitudes' %}" class="btn btn-leica w-100">
           <i class="bi bi-plus-lg me-2"></i>Crear Nueva Solicitud de Préstamo / Kit
         </a>
+        {% endif %}
         <a href="{% url 'inventario' %}" class="btn btn-leica-secondary w-100">
           <i class="bi bi-search me-2"></i>Ver y Filtrar Inventario Completo
         </a>
@@ -202,9 +204,15 @@
         <p class="mb-2"><strong>Rol en el Sistema:</strong> <span class="badge disponible">{{ user.get_rol_display }}</span></p>
         <p class="mb-0 text-muted" style="font-size: 0.85rem;">
           {% if user.rol in 'encargado_laboratorio,control_calidad' %}
-          Tienes permisos administrativos para aprobar solicitudes, gestionar mantenimientos y exportar el inventario.
+          Tienes permisos administrativos para aprobar solicitudes, gestionar entregas, mantenimientos y exportar el inventario.
+          {% elif user.rol == 'director_carrera' %}
+          Tienes permisos para autorizar o rechazar solicitudes de estudiantes, consultar reportes y solicitar equipos.
+          {% elif user.rol == 'comite_ejecutivo' %}
+          Tienes acceso de solo lectura para consultar reportes agregados y el estado general del inventario.
+          {% elif user.rol == 'estudiante' %}
+          Puedes consultar disponibilidad en el inventario y revisar las solicitudes realizadas en tu representación.
           {% else %}
-          Tienes acceso a realizar préstamos y consultar disponibilidad de equipamiento.
+          Tienes acceso a realizar préstamos (propios o en representación de estudiantes) y consultar disponibilidad de equipamiento.
           {% endif %}
         </p>
       </div>

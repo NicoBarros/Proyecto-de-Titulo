@@ -23,7 +23,7 @@ def fmt(dt):
 class CrearSolicitudTests(LeicaTestCase):
 
     def setUp(self):
-        self.client.force_login(self.estudiante)
+        self.client.force_login(self.docente)
         self.inicio = timezone.now() + timedelta(days=1)
         self.fin = self.inicio + timedelta(hours=2)
 
@@ -41,7 +41,7 @@ class CrearSolicitudTests(LeicaTestCase):
         r = self.post_solicitud([f'equipo:{equipo.id}', f'insumo:{insumo.id}'], ['1', '4'])
         self.assertRedirects(r, '/solicitudes/', fetch_redirect_response=False)
         s = Solicitud.objects.get()
-        self.assertEqual(s.solicitante, self.estudiante)
+        self.assertEqual(s.solicitante, self.docente)
         self.assertEqual(s.estado, Solicitud.EstadoSolicitud.PENDIENTE)
         self.assertEqual(s.items.count(), 2)
         self.assertEqual(s.items.get(insumo=insumo).cantidad, 4)
@@ -65,8 +65,8 @@ class CrearSolicitudTests(LeicaTestCase):
 
     def test_usuario_bloqueado_no_puede_solicitar(self):
         """RF-09: un usuario bloqueado no puede crear solicitudes."""
-        self.estudiante.bloqueado_hasta = timezone.now() + timedelta(days=3)
-        self.estudiante.save()
+        self.docente.bloqueado_hasta = timezone.now() + timedelta(days=3)
+        self.docente.save()
         self.post_solicitud([f'equipo:{self.crear_equipo().id}'], ['1'])
         self.assertFalse(Solicitud.objects.exists())
 

@@ -166,6 +166,10 @@ def _items_pedidos(items, cantidades):
 
 @transaction.atomic
 def crear_solicitud(usuario, items, cantidades, inicio, fin, lugar_uso, justificacion, representado_id=None):
+    if usuario.rol not in Usuario.ROLES_SOLICITANTES and not usuario.is_superuser:
+        if usuario.rol == Usuario.Rol.ESTUDIANTE:
+            raise ValueError('Los estudiantes deben solicitar equipos a través de un docente o Director de Carrera.')
+        raise ValueError('Tu rol de solo lectura no permite crear solicitudes.')
     representado = _representado(usuario, representado_id)
     _validar_puede_solicitar(usuario, representado)
     if inicio is None or fin is None:
@@ -313,6 +317,10 @@ def aplicar_accion_solicitud(usuario, solicitud_id, accion, datos=None):
         raise ValueError('La solicitud no existe.')
     if accion == 'cancelar' and solicitud.solicitante_id != usuario.id:
         raise ValueError('Solo quien creó la solicitud puede cancelarla.')
+    if accion in ('aprobar', 'rechazar') and usuario.rol not in Usuario.ROLES_APROBADORES and not usuario.is_superuser:
+        raise ValueError('No tienes permiso para aprobar o rechazar solicitudes.')
+    if accion in ('entregar', 'devolver') and usuario.rol not in Usuario.ROLES_ENTREGAS and not usuario.is_superuser:
+        raise ValueError('Solo el Encargado de Laboratorio o Control de Calidad pueden entregar o recibir equipos.')
     if solicitud.estado not in TRANSICIONES_SOLICITUD[accion]:
         raise ValueError(
             f'No se puede {accion} la solicitud #{solicitud.id} porque está '

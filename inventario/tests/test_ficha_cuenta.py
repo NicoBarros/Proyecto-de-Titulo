@@ -40,9 +40,12 @@ class FichaEquipoTests(LeicaTestCase):
     def test_boton_solicitar_solo_si_esta_disponible(self):
         disponible = self.crear_equipo('F-1')
         prestado = self.crear_equipo('F-2', estado=Equipo.Estado.PRESTADO)
-        self.client.force_login(self.estudiante)
+        self.client.force_login(self.docente)
         self.assertContains(self.client.get(f'/inventario/equipo/{disponible.id}/'), f'?equipo={disponible.id}')
         self.assertNotContains(self.client.get(f'/inventario/equipo/{prestado.id}/'), f'?equipo={prestado.id}')
+        for u in (self.estudiante, self.comite):
+            self.client.force_login(u)
+            self.assertNotContains(self.client.get(f'/inventario/equipo/{disponible.id}/'), f'?equipo={disponible.id}')
 
     def test_muestra_reservas_futuras_y_omite_pasadas(self):
         e = self.crear_equipo()
@@ -55,7 +58,7 @@ class FichaEquipoTests(LeicaTestCase):
 
     def test_preselecciona_el_equipo_en_solicitudes(self):
         e = self.crear_equipo()
-        self.client.force_login(self.estudiante)
+        self.client.force_login(self.docente)
         r = self.client.get('/solicitudes/', {'equipo': e.id})
         self.assertContains(r, f'value="equipo:{e.id}" data-tipo="equipo" data-stock="1" selected')
 

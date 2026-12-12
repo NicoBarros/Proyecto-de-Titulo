@@ -36,7 +36,7 @@ def _diagnosticar(request):
 
 
 @login_required
-@role_required(Usuario.Rol.ENCARGADO_LABORATORIO, Usuario.Rol.CONTROL_CALIDAD, Usuario.Rol.DIRECTOR_CARRERA)
+@role_required(*Usuario.ROLES_MANTENIMIENTO)
 def mantenimiento_view(request):
     if request.method == 'POST':
         try:

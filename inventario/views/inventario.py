@@ -230,7 +230,7 @@ def ficha_equipo(request, id):
     if 'busqueda' in request.GET:
         registrar_eleccion(request.user, request.GET['busqueda'], equipo)
     gestiona = request.user.rol in Usuario.ROLES_ESCRITURA_INVENTARIO
-    ve_tecnico = gestiona or request.user.rol in Usuario.ROLES_APROBADORES
+    ve_tecnico = gestiona
     reservas = (
         SolicitudItem.objects.filter(
             equipo=equipo, solicitud__horario_fin__gte=timezone.now(),
@@ -244,7 +244,9 @@ def ficha_equipo(request, id):
         'reservas': reservas,
         'gestiona': gestiona,
         've_tecnico': ve_tecnico,
-        'puede_solicitar': equipo.estado == Equipo.Estado.DISPONIBLE,
+        'puede_solicitar': equipo.estado == Equipo.Estado.DISPONIBLE and (
+            request.user.rol in Usuario.ROLES_SOLICITANTES or request.user.is_superuser
+        ),
     }
     if ve_tecnico:
         contexto['mantenimientos'] = equipo.mantenimientos.select_related('reportado_por')[:5]
