@@ -177,44 +177,83 @@ HOJAS = (
 )
 
 
-def importar_inventario(archivo, usuario):
+def _abrir_libro(archivo):
     try:
-        libro = load_workbook(archivo, read_only=True, data_only=True)
+        return load_workbook(archivo, read_only=True, data_only=True)
     except (BadZipFile, InvalidFileException, KeyError, OSError):
         raise ValueError('El archivo no es un Excel (.xlsx) válido.')
 
+
+def _procesar_libro(libro, usuario, guardar=True):
+    hojas = {ws.title.strip().lower(): ws for ws in libro.worksheets}
+    encontradas = [h for h in HOJAS if h[0] in hojas]
+    if not encontradas:
+        raise ValueError('El archivo debe tener una hoja llamada "Equipos" o "Insumos".')
+
+    totales = importadas = 0
+    errores = []
+    validas = []
+    pendientes_baja = []
+    with transaction.atomic():
+        for nombre, columnas, clave, importar_fila in encontradas:
+            for numero, datos in _filas(hojas[nombre], columnas, clave):
+                totales += 1
+                identificador = datos.get('codigo_inventario') or datos.get('nombre') or f'Fila {numero}'
+                detalle_nombre = datos.get('nombre') or datos.get('categoria') or ''
+                try:
+                    with transaction.atomic():
+                        pendiente = importar_fila(dict(datos), usuario)
+                    importadas += 1
+                    validas.append({
+                        'hoja': nombre.capitalize(),
+                        'fila': numero,
+                        'identificador': identificador,
+                        'nombre': detalle_nombre,
+                    })
+                    if pendiente:
+                        pendientes_baja.append(pendiente)
+                except ValueError as e:
+                    errores.append(f'{nombre.capitalize()}, fila {numero}: {e}')
+
+        if not guardar:
+            transaction.set_rollback(True)
+            return {
+                'totales': totales,
+                'validas': validas,
+                'errores': errores,
+                'total_validas': importadas,
+                'total_errores': len(errores),
+            }
+
+        if pendientes_baja:
+            notificaciones.notificar_pendientes_baja(pendientes_baja)
+        return Migracion.objects.create(
+            archivo_origen='',
+            filas_totales=totales,
+            filas_importadas=importadas,
+            filas_con_error=len(errores),
+            detalle_errores='\n'.join(errores),
+            ejecutado_por=usuario,
+        )
+
+
+def previsualizar_inventario(archivo, usuario):
+    """Valida el archivo Excel sin persistir cambios y retorna el resumen de filas válidas y errores."""
+    libro = _abrir_libro(archivo)
     try:
-        hojas = {ws.title.strip().lower(): ws for ws in libro.worksheets}
-        encontradas = [h for h in HOJAS if h[0] in hojas]
-        if not encontradas:
-            raise ValueError('El archivo debe tener una hoja llamada "Equipos" o "Insumos".')
-
-        totales = importadas = 0
-        errores = []
-        pendientes_baja = []
-        with transaction.atomic():
-            for nombre, columnas, clave, importar_fila in encontradas:
-                for numero, datos in _filas(hojas[nombre], columnas, clave):
-                    totales += 1
-                    try:
-                        with transaction.atomic():
-                            pendiente = importar_fila(datos, usuario)
-                        importadas += 1
-                        if pendiente:
-                            pendientes_baja.append(pendiente)
-                    except ValueError as e:
-                        errores.append(f'{nombre.capitalize()}, fila {numero}: {e}')
-
-            if pendientes_baja:
-                notificaciones.notificar_pendientes_baja(pendientes_baja)
-            migracion = Migracion.objects.create(
-                archivo_origen=archivo.name[:255],
-                filas_totales=totales,
-                filas_importadas=importadas,
-                filas_con_error=len(errores),
-                detalle_errores='\n'.join(errores),
-                ejecutado_por=usuario,
-            )
+        resultado = _procesar_libro(libro, usuario, guardar=False)
+        resultado['archivo'] = archivo.name[:255]
+        return resultado
     finally:
         libro.close()
-    return migracion
+
+
+def importar_inventario(archivo, usuario):
+    libro = _abrir_libro(archivo)
+    try:
+        migracion = _procesar_libro(libro, usuario, guardar=True)
+        migracion.archivo_origen = archivo.name[:255]
+        migracion.save(update_fields=['archivo_origen'])
+        return migracion
+    finally:
+        libro.close()

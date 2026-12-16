@@ -104,6 +104,54 @@ class PermisosPorRolTests(LeicaTestCase):
         s.refresh_from_db()
         self.assertEqual(s.estado, 'entregada')
 
+    def test_dashboard_oculta_botones_sin_permiso_por_rol(self):
+        # Comité Ejecutivo: sin enlaces a /solicitudes/, con acceso a /reportes/
+        self.client.force_login(self.comite)
+        r_comite = self.client.get('/')
+        self.assertNotContains(r_comite, 'href="/solicitudes/"')
+        self.assertContains(r_comite, 'href="/reportes/"')
+
+        # Estudiante: puede ver Mis Solicitudes (/solicitudes/), pero no "Solicitud de Equipos" ni "Crear Nueva Solicitud"
+        self.client.force_login(self.estudiante)
+        r_est = self.client.get('/')
+        self.assertContains(r_est, 'Mis Solicitudes')
+        self.assertNotContains(r_est, 'Solicitud de Equipos')
+        self.assertNotContains(r_est, 'Crear Nueva Solicitud')
+        self.assertNotContains(r_est, 'href="/reportes/"')
+
+        # Docente: ve Solicitud de Equipos, no ve Reportes & KPIs
+        self.client.force_login(self.docente)
+        r_doc = self.client.get('/')
+        self.assertContains(r_doc, 'Solicitud de Equipos')
+        self.assertNotContains(r_doc, 'href="/reportes/"')
+
+    def test_estudiante_y_docente_no_ven_precio_ni_equipos_no_disponibles_o_en_mantencion(self):
+        self.crear_equipo('INV-DISP', nombre='Equipo Disp', valor=123456, estado=Equipo.Estado.DISPONIBLE)
+        self.crear_equipo('INV-PREST', nombre='Equipo Prest', valor=234567, estado=Equipo.Estado.PRESTADO)
+        self.crear_equipo('INV-MANT', nombre='Equipo Mant', valor=345678, estado=Equipo.Estado.EN_MANTENIMIENTO)
+        self.crear_equipo('INV-FS', nombre='Equipo Fuera', valor=456789, estado=Equipo.Estado.FUERA_SERVICIO)
+        self.crear_equipo('INV-BAJA', nombre='Equipo Baja', valor=567890, estado=Equipo.Estado.PENDIENTE_BAJA)
+
+        for u in (self.estudiante, self.docente):
+            with self.subTest(rol=u.rol):
+                self.client.force_login(u)
+                r = self.client.get('/inventario/')
+                self.assertContains(r, 'INV-DISP')
+                self.assertContains(r, 'INV-PREST')
+                self.assertNotContains(r, 'INV-MANT')
+                self.assertNotContains(r, 'INV-FS')
+                self.assertNotContains(r, 'INV-BAJA')
+                self.assertNotContains(r, '$123456')
+                self.assertNotContains(r, 'Mayor Valor ($)')
+
+        for u in (self.encargado, self.calidad, self.director, self.comite):
+            with self.subTest(rol=u.rol):
+                self.client.force_login(u)
+                r = self.client.get('/inventario/')
+                self.assertContains(r, 'INV-DISP')
+                self.assertContains(r, 'INV-MANT')
+                self.assertContains(r, '$123456')
+
     def test_importacion_csv_ya_no_existe(self):
         self.client.force_login(self.encargado)
         self.assertEqual(self.client.post('/migracion/', {}).status_code, 404)

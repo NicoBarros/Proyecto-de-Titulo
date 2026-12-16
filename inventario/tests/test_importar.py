@@ -172,3 +172,27 @@ class ImportarInventarioTests(LeicaTestCase):
         self.client.force_login(self.director)
         self.subir(libro(equipos=[['E-1', 'X', 'M1', 'Specs', 'Sala 1', 'Disponible', 1000, '10/01/2024']]))
         self.assertFalse(Equipo.objects.exists())
+
+    def test_vista_previa_no_guarda_hasta_confirmar(self):
+        contenido = libro(equipos=[
+            ['E-1', 'Osciloscopio', 'TBS1052B', '50 MHz', 'Sala 1', 'Disponible', 450000, '10/03/2024'],
+            ['E-2', 'Sin ubicacion', 'M2', 'Specs', None, 'Disponible', 10000, '10/03/2024'],
+        ])
+        r = self.client.post('/inventario/importar/', {
+            'modo': 'vista_previa',
+            'archivo': SimpleUploadedFile('previa.xlsx', contenido),
+        })
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Equipo.objects.exists())
+        self.assertFalse(Migracion.objects.exists())
+        self.assertContains(r, 'Vista previa: previa.xlsx')
+        self.assertContains(r, 'E-1')
+        self.assertContains(r, 'Ubicación')
+        token = r.context['token']
+
+        # Confirmar la importación usando el token
+        r2 = self.client.post('/inventario/importar/', {'modo': 'confirmar', 'token': token}, follow=True)
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(Equipo.objects.count(), 1)
+        self.assertTrue(Equipo.objects.filter(codigo_inventario='E-1').exists())
+        self.assertEqual(Migracion.objects.count(), 1)

@@ -16,6 +16,7 @@
   <div class="card-body">
     <form method="post" enctype="multipart/form-data" class="leica-filter-bar">
       {% csrf_token %}
+      <input type="hidden" name="modo" value="vista_previa">
       <div class="row g-2 align-items-end">
         <div class="col-md-9">
           <label for="archivo" class="form-label fw-semibold small">Archivo (.xlsx, hojas «Equipos» y/o «Insumos»)</label>
@@ -23,7 +24,7 @@
         </div>
         <div class="col-md-3">
           <button class="btn btn-leica btn-sm w-100" type="submit">
-            <i class="bi bi-upload me-1"></i>Importar
+            <i class="bi bi-eye me-1"></i>Previsualizar
           </button>
         </div>
       </div>
@@ -33,6 +34,68 @@
     </form>
   </div>
 </div>
+
+{% if previa %}
+<div class="card mb-4 border-primary">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span><i class="bi bi-eye-fill me-2"></i>Vista previa: {{ previa.archivo }}</span>
+    <div class="d-flex gap-2">
+      <a href="{% url 'importar_inventario' %}" class="btn btn-outline-secondary btn-sm">Cancelar</a>
+      {% if previa.total_validas %}
+      <form method="post" class="d-inline m-0">
+        {% csrf_token %}
+        <input type="hidden" name="modo" value="confirmar">
+        <input type="hidden" name="token" value="{{ token }}">
+        <button type="submit" class="btn btn-success btn-sm">
+          <i class="bi bi-check2-circle me-1"></i>Confirmar e importar ({{ previa.total_validas }})
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="d-flex gap-3 flex-wrap mb-3">
+      <span class="badge bg-light text-dark border fs-6">{{ previa.totales }} filas</span>
+      <span class="badge disponible fs-6">{{ previa.total_validas }} válidas</span>
+      {% if previa.total_errores %}<span class="badge dar_baja fs-6">{{ previa.total_errores }} con errores</span>{% endif %}
+    </div>
+    {% if previa.validas %}
+    <div class="table-responsive mb-3">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Hoja</th>
+            <th>Fila</th>
+            <th>Código / Identificador</th>
+            <th>Nombre</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in previa.validas|slice:":20" %}
+          <tr>
+            <td>{{ v.hoja }}</td>
+            <td>{{ v.fila }}</td>
+            <td><strong>{{ v.identificador }}</strong></td>
+            <td>{{ v.nombre }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if previa.total_validas > 20 %}
+      <div class="text-muted small mt-1">Mostrando las primeras 20 de {{ previa.total_validas }} filas válidas.</div>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if errores %}
+    <ul class="list-group importar-errores">
+      {% for error in errores %}
+      <li class="list-group-item small text-danger">{{ error }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
 
 {% if detalle %}
 <div class="card mb-4">
