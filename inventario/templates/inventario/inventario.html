@@ -66,8 +66,10 @@
             <option value="-nombre" {% if orden == '-nombre' %}selected{% endif %}>Nombre (Z-A)</option>
             <option value="codigo" {% if orden == 'codigo' %}selected{% endif %}>Código</option>
             <option value="estado" {% if orden == 'estado' %}selected{% endif %}>Estado</option>
+            {% if puede_ver_precio %}
             <option value="-valor" {% if orden == '-valor' %}selected{% endif %}>Mayor Valor ($)</option>
             <option value="valor" {% if orden == 'valor' %}selected{% endif %}>Menor Valor ($)</option>
+            {% endif %}
             <option value="-recientes" {% if orden == '-recientes' %}selected{% endif %}>Más recientes</option>
           </select>
         </div>
@@ -140,9 +142,11 @@
             <th class="p-0"><a
                 href="?tab=equipos{% if q %}&q={{ q }}{% endif %}{% if filtro_estado %}&estado={{ filtro_estado }}{% endif %}{% if filtro_ubicacion %}&ubicacion={{ filtro_ubicacion }}{% endif %}&orden={% if orden == 'estado' %}-estado{% else %}estado{% endif %}"
                 class="th-sort-link">Estado {% if orden == 'estado' %}▲{% elif orden == '-estado' %}▼{% endif %}</a></th>
+            {% if puede_ver_precio %}
             <th class="p-0"><a
                 href="?tab=equipos{% if q %}&q={{ q }}{% endif %}{% if filtro_estado %}&estado={{ filtro_estado }}{% endif %}{% if filtro_ubicacion %}&ubicacion={{ filtro_ubicacion }}{% endif %}&orden={% if orden == 'valor' %}-valor{% else %}valor{% endif %}"
                 class="th-sort-link">Valor {% if orden == 'valor' %}▲{% elif orden == '-valor' %}▼{% endif %}</a></th>
+            {% endif %}
             {% if puede_escribir %}<th>Acciones</th>{% endif %}
           </tr>
         </thead>
@@ -154,7 +158,9 @@
             <td>{{ e.modelo|default:"-" }}</td>
             <td>{{ e.ubicacion|default:"-" }}</td>
             <td><span class="badge {{ e.estado }}">{{ e.get_estado_display }}</span></td>
+            {% if puede_ver_precio %}
             <td>{% if e.valor_adquisicion %}${{ e.valor_adquisicion|floatformat:'0' }}{% else %}-{% endif %}</td>
+            {% endif %}
             {% if puede_escribir %}
             <td>
               <div class="btn-group btn-group-sm">
@@ -187,7 +193,7 @@
           </tr>
           {% empty %}
           <tr>
-            <td colspan="{% if puede_escribir %}7{% else %}6{% endif %}" class="text-center text-muted py-4">
+            <td colspan="{% if puede_escribir %}7{% elif puede_ver_precio %}6{% else %}5{% endif %}" class="text-center text-muted py-4">
               <i class="bi bi-inbox fs-3 d-block mb-2"></i>
               No se encontraron equipos con los filtros seleccionados.
             </td>

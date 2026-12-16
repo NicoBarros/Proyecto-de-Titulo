@@ -6,6 +6,8 @@
     semantica_local: 'Búsqueda semántica',
     ia_gemini: 'Gemini',
     palabras_clave_local: 'Palabras clave',
+    codigo_local: 'Código de inventario',
+    fuera_de_alcance: 'Fuera de alcance',
   };
 
   function el(tag, texto, clase) {
@@ -33,20 +35,24 @@
     const wrapper = el('div', undefined, 'table-responsive');
     const tabla = el('table', undefined, 'table table-hover align-middle');
     const encabezado = el('tr');
-    ['#', 'Equipo', 'Modelo', 'Disponibles'].forEach((t) => encabezado.append(el('th', t)));
+    ['#', 'Código', 'Equipo', 'Modelo', 'Estado', 'Disponibles'].forEach((t) => encabezado.append(el('th', t)));
     const thead = el('thead');
     thead.append(encabezado);
     const tbody = el('tbody');
     resultados.forEach((r, i) => {
       const tr = el('tr');
       tr.append(el('td', String(i + 1), 'text-muted small'));
+      tr.append(el('td', r.codigo_inventario || '—', 'fw-semibold text-nowrap'));
       const tdNombre = el('td');
       const enlace = el('a', r.nombre, 'link-equipo');
       enlace.href = r.url;
       tdNombre.append(enlace);
+      const tdEstado = el('td');
+      const claseEstado = r.estado_raw === 'disponible' ? 'badge bg-success' : 'badge bg-secondary';
+      tdEstado.append(el('span', r.estado || '—', claseEstado));
       const tdDisponibles = el('td');
       tdDisponibles.append(el('span', String(r.disponibles), 'badge disponible'));
-      tr.append(tdNombre, el('td', r.modelo || '—', 'text-muted'), tdDisponibles);
+      tr.append(tdNombre, el('td', r.modelo || '—', 'text-muted'), tdEstado, tdDisponibles);
       tbody.append(tr);
     });
     tabla.append(thead, tbody);
@@ -126,6 +132,15 @@
     resultado.append(barra);
   }
 
+  function mostrarFueraDeAlcance(mensaje) {
+    const alerta = el('div', undefined, 'alert alert-warning border-0 d-flex align-items-center gap-3 py-3');
+    alerta.append(
+      icono('bi bi-shield-exclamation fs-3 text-warning'),
+      el('div', mensaje || 'Tu consulta está fuera de los límites de esta búsqueda. Puedes buscar equipos por nombre, tipo, marca, código o describiendo lo que necesitas hacer.')
+    );
+    resultado.append(alerta);
+  }
+
   function mostrarVacio() {
     const vacio = el('div', undefined, 'text-center text-muted py-4');
     vacio.append(icono('bi bi-search fs-3 d-block mb-2'), document.createTextNode('No se encontraron equipos relevantes disponibles.'));
@@ -151,12 +166,19 @@
       if (!resp.ok) throw new Error(data.error || 'Error en la búsqueda');
 
       resultado.replaceChildren(el('p', `Fuente: ${FUENTES[data.fuente] || data.fuente}`, 'hint mb-3'));
+
+      if (data.fuera_de_alcance) {
+        mostrarFueraDeAlcance(data.mensaje);
+        mostrarCalificacion(data.calificar);
+        return;
+      }
+
       if (data.generar) {
         const caja = cajaRespuesta();
         resultado.append(caja);
         cargarRespuesta(data.generar, caja, data.resultados);
       }
-      if (data.resultados.length > 0) {
+      if (data.resultados && data.resultados.length > 0) {
         mostrarTabla(data.resultados);
       } else {
         mostrarVacio();

@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block content %}
+{% if puede_solicitar %}
 <div class="card mb-4">
   <div class="card-header">
     <i class="bi bi-send-plus-fill me-2"></i>Nueva solicitud
@@ -102,6 +103,11 @@
     </form>
   </div>
 </div>
+{% else %}
+<div class="alert alert-info mb-4" role="alert">
+  <i class="bi bi-info-circle-fill me-2"></i>Los estudiantes solicitan equipos a través de un docente o Director de Carrera. Aquí puedes consultar el estado de las solicitudes realizadas en tu representación.
+</div>
+{% endif %}
 
 <div class="card">
   <div class="card-header">
@@ -147,16 +153,17 @@
             <td>
               <span class="badge {{ s.estado }}">{{ s.get_estado_display }}</span>
               {% if s.estado == 'rechazada' and s.motivo_rechazo %}<br><small class="text-muted motivo-rechazo">{{ s.motivo_rechazo }}</small>{% endif %}
-              {% if s.estado == 'atrasada' %}<br><small class="vencida">Vencida hace {{ s.horario_fin|timesince:ahora
-                }}</small>{% endif %}
+              {% if s.estado == 'atrasada' %}<br><small class="vencida">Vencida hace {{ s.horario_fin|timesince:ahora}}
+              </small>
+              {% endif %}
             </td>
             <td>
-              {% if puede_aprobar %}
+              {% if puede_aprobar or puede_entregar %}
               <form method="post" action="{% url 'solicitudes' %}" class="d-inline">
                 {% csrf_token %}
                 <input type="hidden" name="solicitud_id" value="{{ s.id }}">
 
-                {% if s.estado == 'pendiente' %}
+                {% if s.estado == 'pendiente' and puede_aprobar %}
                 <div class="btn-group btn-group-sm">
                   <button type="submit" name="accion" value="aprobar" class="btn btn-success">
                     <i class="bi bi-check-lg"></i> Aprobar
@@ -165,19 +172,27 @@
                     <i class="bi bi-x-lg"></i> Rechazar
                   </button>
                 </div>
-                {% elif s.estado == 'aprobada' %}
+                {% elif s.estado == 'aprobada' and puede_entregar %}
                 <div class="btn-group btn-group-sm">
                   <button type="submit" name="accion" value="entregar" class="btn btn-primary">
                     <i class="bi bi-box-arrow-right"></i> Entregar
                   </button>
+                  {% if puede_aprobar %}
                   <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rechazo-{{ s.id }}">
                     <i class="bi bi-x-lg"></i> Rechazar
                   </button>
+                  {% endif %}
                 </div>
-                {% elif s.estado == 'entregada' or s.estado == 'atrasada' %}
-                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#devolucion-{{ s.id }}">
-                  <i class="bi bi-arrow-return-left me-1"></i>Devolución
+                {% elif s.estado == 'aprobada' and puede_aprobar %}
+                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rechazo-{{ s.id }}">
+                  <i class="bi bi-x-lg"></i> Rechazar
                 </button>
+                {% elif s.estado == 'entregada' or s.estado == 'atrasada' %}
+                  {% if puede_entregar %}
+                  <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#devolucion-{{ s.id }}">
+                    <i class="bi bi-arrow-return-left me-1"></i>Devolución
+                  </button>
+                  {% endif %}
                 {% endif %}
               </form>
               {% elif s.solicitante_id == request.user.id %}
@@ -211,9 +226,9 @@
   </div>
 </div>
 
-{% if puede_aprobar %}
+{% if puede_aprobar or puede_entregar %}
 {% for s in solicitudes %}
-{% if s.estado == 'pendiente' or s.estado == 'aprobada' %}
+{% if puede_aprobar and s.estado == 'pendiente' or puede_aprobar and s.estado == 'aprobada' %}
 <div class="modal fade" id="rechazo-{{ s.id }}" tabindex="-1" aria-labelledby="rechazo-titulo-{{ s.id }}" aria-hidden="true">
   <div class="modal-dialog">
     <form method="post" action="{% url 'solicitudes' %}" class="modal-content">
@@ -239,7 +254,7 @@
   </div>
 </div>
 {% endif %}
-{% if s.estado == 'entregada' or s.estado == 'atrasada' %}
+{% if puede_entregar and s.estado == 'entregada' or puede_entregar and s.estado == 'atrasada' %}
 <div class="modal fade" id="devolucion-{{ s.id }}" tabindex="-1" aria-labelledby="devolucion-titulo-{{ s.id }}" aria-hidden="true">
   <div class="modal-dialog modal-dialog-scrollable">
     <form method="post" action="{% url 'solicitudes' %}" class="modal-content">

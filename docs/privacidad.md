@@ -24,7 +24,7 @@ se configura con `PRIVACIDAD_CONTACTO`.
 - **Licitud y finalidad:** los datos solo se usan para las finalidades del registro. El aviso de privacidad
   (`/privacidad/`) se enlaza desde el inicio de sesión y el pie de todas las páginas.
 - **Proporcionalidad:** el sistema no pide RUT, teléfono, domicilio ni datos sensibles. Gemini recibe solo
-  la consulta y fragmentos del catálogo de equipos (RNF-11); nunca nombre, correo ni historial.
+  la consulta (para clasificación en zona gris o redacción) y fragmentos del catálogo de equipos (RNF-11); nunca nombre, correo ni historial.
 - **Calidad:** el titular ve sus datos en "Mis datos" y puede pedir su rectificación.
 - **Responsabilidad:** las solicitudes de derechos, sus respuestas y quién las resolvió quedan registradas.
 - **Seguridad:** HTTPS obligatorio con HSTS, contraseñas con hash, bloqueo por intentos fallidos
@@ -59,5 +59,5 @@ vigente. Al resolverlas se avisa al titular por correo.
 | Proveedor | Datos que recibe | Uso |
 |---|---|---|
 | Microsoft Azure | Base de datos completa | Alojamiento del entorno de pruebas |
-| Google Gemini | Texto de la búsqueda y fragmentos del catálogo | Redacción de la respuesta de búsqueda |
+| Google Gemini | Texto de la búsqueda (para clasificar zona gris y redacción) y fragmentos del catálogo | Clasificación de alcance y redacción de la respuesta de búsqueda |
 | Correo institucional (SMTP) | Correo y nombre del destinatario, datos de la solicitud | Avisos del sistema |

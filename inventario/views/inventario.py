@@ -1,10 +1,13 @@
+import base64
 import io
+import uuid
 
 import qrcode
 import qrcode.image.svg
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import F, ProtectedError, Q
@@ -17,27 +20,38 @@ from .. import auditoria, servicios
 from ..decorators import role_required
 from ..exportar import generar_excel_inventario, generar_plantilla_importacion
 from ..forms import EquipoForm, InsumoForm
-from ..importar import importar_inventario
+from ..importar import importar_inventario, previsualizar_inventario
 from ..models import Equipo, HistorialEquipo, Insumo, Migracion, Solicitud, SolicitudItem, Usuario
 from .busqueda import registrar_eleccion
 
 EDITORES = (Usuario.Rol.ENCARGADO_LABORATORIO, Usuario.Rol.CONTROL_CALIDAD)
+ESTADOS_VISIBLES_SOLICITANTE = (Equipo.Estado.DISPONIBLE, Equipo.Estado.PRESTADO)
+ROLES_SIN_PRECIO_NI_MANTENCION = (Usuario.Rol.ESTUDIANTE, Usuario.Rol.DOCENTE)
 
 
 @login_required
 def inventario_view(request):
     puede_escribir = request.user.rol in Usuario.ROLES_ESCRITURA_INVENTARIO
+    restringir_catalogo = request.user.rol in ROLES_SIN_PRECIO_NI_MANTENCION and not request.user.is_superuser
+    puede_ver_precio = not restringir_catalogo
     tab = request.GET.get('tab', 'equipos')
 
-    context = {'puede_escribir': puede_escribir, 'tab': tab}
+    context = {
+        'puede_escribir': puede_escribir,
+        'puede_ver_precio': puede_ver_precio,
+        'tab': tab,
+    }
 
     if tab == 'equipos':
         q = request.GET.get('q', '').strip()
         filtro_estado = request.GET.get('estado', '').strip()
         filtro_ubicacion = request.GET.get('ubicacion', '').strip()
         orden = request.GET.get('orden', 'nombre')
+        if not puede_ver_precio and orden in ('valor', '-valor'):
+            orden = 'nombre'
 
-        qs = Equipo.objects.all()
+        base_qs = Equipo.objects.filter(estado__in=ESTADOS_VISIBLES_SOLICITANTE) if restringir_catalogo else Equipo.objects.all()
+        qs = base_qs
 
         if q:
             qs = qs.filter(
@@ -67,7 +81,7 @@ def inventario_view(request):
         }
         qs = qs.order_by(orden_map.get(orden, 'nombre'))
 
-        ubicaciones = Equipo.objects.exclude(ubicacion__isnull=True).exclude(ubicacion='').values_list('ubicacion', flat=True).distinct()
+        ubicaciones = base_qs.exclude(ubicacion__isnull=True).exclude(ubicacion='').values_list('ubicacion', flat=True).distinct()
 
         total_filtrados = qs.count()
         paginator = Paginator(qs, 25)
@@ -77,12 +91,15 @@ def inventario_view(request):
         context['page_obj'] = page_obj
         context['paginator'] = paginator
         context['total_equipos_filtrados'] = total_filtrados
-        context['total_equipos_general'] = Equipo.objects.count()
+        context['total_equipos_general'] = base_qs.count()
         context['q'] = q
         context['filtro_estado'] = filtro_estado
         context['filtro_ubicacion'] = filtro_ubicacion
         context['orden'] = orden
-        context['estados_choices'] = Equipo.Estado.choices
+        context['estados_choices'] = (
+            [c for c in Equipo.Estado.choices if c[0] in ESTADOS_VISIBLES_SOLICITANTE]
+            if restringir_catalogo else Equipo.Estado.choices
+        )
         context['ubicaciones'] = sorted(set(ubicaciones))
 
         if puede_escribir and request.method == 'POST' and 'codigo_inventario' in request.POST:
@@ -230,7 +247,7 @@ def ficha_equipo(request, id):
     if 'busqueda' in request.GET:
         registrar_eleccion(request.user, request.GET['busqueda'], equipo)
     gestiona = request.user.rol in Usuario.ROLES_ESCRITURA_INVENTARIO
-    ve_tecnico = gestiona or request.user.rol in Usuario.ROLES_APROBADORES
+    ve_tecnico = gestiona
     reservas = (
         SolicitudItem.objects.filter(
             equipo=equipo, solicitud__horario_fin__gte=timezone.now(),
@@ -244,7 +261,9 @@ def ficha_equipo(request, id):
         'reservas': reservas,
         'gestiona': gestiona,
         've_tecnico': ve_tecnico,
-        'puede_solicitar': equipo.estado == Equipo.Estado.DISPONIBLE,
+        'puede_solicitar': equipo.estado == Equipo.Estado.DISPONIBLE and (
+            request.user.rol in Usuario.ROLES_SOLICITANTES or request.user.is_superuser
+        ),
     }
     if ve_tecnico:
         contexto['mantenimientos'] = equipo.mantenimientos.select_related('reportado_por')[:5]
@@ -310,33 +329,71 @@ def editar_insumo(request, id):
     return render(request, 'inventario/editar_insumo.html', {'form': form, 'insumo': insumo, 'conflicto': conflicto})
 
 
+def _finalizar_importacion(request, archivo):
+    try:
+        migracion = importar_inventario(archivo, request.user)
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect('importar_inventario')
+    if migracion.filas_con_error:
+        messages.warning(
+            request,
+            f'Se importaron {migracion.filas_importadas} de {migracion.filas_totales} filas. '
+            f'{migracion.filas_con_error} con errores.',
+        )
+    else:
+        messages.success(request, f'Se importaron {migracion.filas_importadas} filas correctamente.')
+    return redirect(f"{reverse('importar_inventario')}?detalle={migracion.id}")
+
+
 @login_required
 @role_required(*EDITORES)
 def importar_inventario_view(request):
+    importaciones = Migracion.objects.select_related('ejecutado_por')[:10]
     if request.method == 'POST':
+        modo = request.POST.get('modo', '')
+        if modo == 'confirmar':
+            token = request.POST.get('token', '').strip()
+            clave = f'importar_previa:{request.user.id}:{token}'
+            pendiente = cache.get(clave) if token else None
+            if not pendiente:
+                messages.error(request, 'La vista previa expiró. Sube el archivo nuevamente.')
+                return redirect('importar_inventario')
+            cache.delete(clave)
+            buf = io.BytesIO(base64.b64decode(pendiente['contenido']))
+            buf.name = pendiente['nombre']
+            return _finalizar_importacion(request, buf)
+
         archivo = request.FILES.get('archivo')
         if not archivo or not archivo.name.lower().endswith('.xlsx'):
             messages.error(request, 'Selecciona un archivo Excel (.xlsx).')
         elif archivo.size > 5 * 1024 * 1024:
             messages.error(request, 'El archivo supera el máximo de 5 MB.')
-        else:
+        elif modo == 'vista_previa':
+            contenido = archivo.read()
+            buf = io.BytesIO(contenido)
+            buf.name = archivo.name
             try:
-                migracion = importar_inventario(archivo, request.user)
+                previa = previsualizar_inventario(buf, request.user)
             except ValueError as e:
                 messages.error(request, str(e))
             else:
-                if migracion.filas_con_error:
-                    messages.warning(
-                        request,
-                        f'Se importaron {migracion.filas_importadas} de {migracion.filas_totales} filas. '
-                        f'{migracion.filas_con_error} con errores.',
-                    )
-                else:
-                    messages.success(request, f'Se importaron {migracion.filas_importadas} filas correctamente.')
-                return redirect(f"{reverse('importar_inventario')}?detalle={migracion.id}")
+                token = uuid.uuid4().hex
+                cache.set(
+                    f'importar_previa:{request.user.id}:{token}',
+                    {'nombre': archivo.name, 'contenido': base64.b64encode(contenido).decode('ascii')},
+                    timeout=1800,
+                )
+                return render(request, 'inventario/importar.html', {
+                    'importaciones': importaciones,
+                    'previa': previa,
+                    'token': token,
+                    'errores': previa['errores'],
+                })
+        else:
+            return _finalizar_importacion(request, archivo)
         return redirect('importar_inventario')
 
-    importaciones = Migracion.objects.select_related('ejecutado_por')[:10]
     detalle = None
     if request.GET.get('detalle', '').isdigit():
         detalle = Migracion.objects.filter(id=request.GET['detalle']).first()

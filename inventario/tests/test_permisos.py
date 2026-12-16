@@ -52,11 +52,105 @@ class PermisosPorRolTests(LeicaTestCase):
         else:
             self.assertIn(r.status_code, (302, 403), f'{usuario.rol} NO deberia acceder a {url}')
 
-    def test_mantenimiento_solo_encargado_calidad_director(self):
-        for u, ok in [(self.encargado, True), (self.calidad, True), (self.director, True),
+    def test_mantenimiento_solo_encargado_y_calidad(self):
+        for u, ok in [(self.encargado, True), (self.calidad, True), (self.director, False),
                       (self.docente, False), (self.estudiante, False), (self.comite, False)]:
             with self.subTest(rol=u.rol):
                 self.assertAcceso(u, '/mantenimiento/', ok)
+
+    def test_comite_ejecutivo_solo_lectura_sin_solicitudes(self):
+        self.assertAcceso(self.comite, '/solicitudes/', False)
+        self.assertAcceso(self.comite, '/reportes/', True)
+        self.assertAcceso(self.comite, '/inventario/', True)
+
+    def test_estudiante_no_puede_crear_solicitud_directamente(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from inventario.models import Solicitud
+
+        eq = self.crear_equipo()
+        inicio = (timezone.now() + timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M')
+        fin = (timezone.now() + timedelta(hours=4)).strftime('%Y-%m-%dT%H:%M')
+        self.client.force_login(self.estudiante)
+        self.client.post('/solicitudes/', {
+            'item[]': [f'equipo:{eq.id}'], 'cantidad[]': ['1'],
+            'horario_inicio': inicio, 'horario_fin': fin, 'lugar_uso': 'dentro_sede',
+        })
+        self.assertFalse(Solicitud.objects.exists())
+
+    def test_director_aprueba_pero_no_entrega_ni_devuelve(self):
+        eq = self.crear_equipo()
+        s = self.crear_solicitud(self.docente, equipos=[eq])
+        self.client.force_login(self.director)
+        self.accion_solicitud(s, 'aprobar')
+        s.refresh_from_db()
+        self.assertEqual(s.estado, 'aprobada')
+
+        # Director no puede entregar físicamente el equipo
+        self.accion_solicitud(s, 'entregar')
+        s.refresh_from_db()
+        self.assertEqual(s.estado, 'aprobada')
+
+        # Encargado sí entrega y recibe devolución
+        self.client.force_login(self.encargado)
+        self.accion_solicitud(s, 'entregar')
+        s.refresh_from_db()
+        self.assertEqual(s.estado, 'entregada')
+
+        self.client.force_login(self.director)
+        self.accion_solicitud(s, 'devolver')
+        s.refresh_from_db()
+        self.assertEqual(s.estado, 'entregada')
+
+    def test_dashboard_oculta_botones_sin_permiso_por_rol(self):
+        # Comité Ejecutivo: sin enlaces a /solicitudes/, con acceso a /reportes/
+        self.client.force_login(self.comite)
+        r_comite = self.client.get('/')
+        self.assertNotContains(r_comite, 'href="/solicitudes/"')
+        self.assertContains(r_comite, 'href="/reportes/"')
+
+        # Estudiante: puede ver Mis Solicitudes (/solicitudes/), pero no "Solicitud de Equipos" ni "Crear Nueva Solicitud"
+        self.client.force_login(self.estudiante)
+        r_est = self.client.get('/')
+        self.assertContains(r_est, 'Mis Solicitudes')
+        self.assertNotContains(r_est, 'Solicitud de Equipos')
+        self.assertNotContains(r_est, 'Crear Nueva Solicitud')
+        self.assertNotContains(r_est, 'href="/reportes/"')
+
+        # Docente: ve Solicitud de Equipos, no ve Reportes & KPIs
+        self.client.force_login(self.docente)
+        r_doc = self.client.get('/')
+        self.assertContains(r_doc, 'Solicitud de Equipos')
+        self.assertNotContains(r_doc, 'href="/reportes/"')
+
+    def test_estudiante_y_docente_no_ven_precio_ni_equipos_no_disponibles_o_en_mantencion(self):
+        self.crear_equipo('INV-DISP', nombre='Equipo Disp', valor=123456, estado=Equipo.Estado.DISPONIBLE)
+        self.crear_equipo('INV-PREST', nombre='Equipo Prest', valor=234567, estado=Equipo.Estado.PRESTADO)
+        self.crear_equipo('INV-MANT', nombre='Equipo Mant', valor=345678, estado=Equipo.Estado.EN_MANTENIMIENTO)
+        self.crear_equipo('INV-FS', nombre='Equipo Fuera', valor=456789, estado=Equipo.Estado.FUERA_SERVICIO)
+        self.crear_equipo('INV-BAJA', nombre='Equipo Baja', valor=567890, estado=Equipo.Estado.PENDIENTE_BAJA)
+
+        for u in (self.estudiante, self.docente):
+            with self.subTest(rol=u.rol):
+                self.client.force_login(u)
+                r = self.client.get('/inventario/')
+                self.assertContains(r, 'INV-DISP')
+                self.assertContains(r, 'INV-PREST')
+                self.assertNotContains(r, 'INV-MANT')
+                self.assertNotContains(r, 'INV-FS')
+                self.assertNotContains(r, 'INV-BAJA')
+                self.assertNotContains(r, '$123456')
+                self.assertNotContains(r, 'Mayor Valor ($)')
+
+        for u in (self.encargado, self.calidad, self.director, self.comite):
+            with self.subTest(rol=u.rol):
+                self.client.force_login(u)
+                r = self.client.get('/inventario/')
+                self.assertContains(r, 'INV-DISP')
+                self.assertContains(r, 'INV-MANT')
+                self.assertContains(r, '$123456')
 
     def test_importacion_csv_ya_no_existe(self):
         self.client.force_login(self.encargado)

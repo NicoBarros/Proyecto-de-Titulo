@@ -43,6 +43,7 @@
           <span>Inventario</span>
         </a>
 
+        {% if user.rol != 'comite_ejecutivo' %}
         <a href="{% url 'solicitudes' %}"
           class="leica-nav-item {% if request.resolver_match.url_name == 'solicitudes' %}active{% endif %}">
           <span class="leica-icon-bubble bubble-curricular">
@@ -50,6 +51,7 @@
           </span>
           <span>Solicitudes</span>
         </a>
+        {% endif %}
 
         <a href="{% url 'busqueda' %}"
           class="leica-nav-item {% if request.resolver_match.url_name == 'busqueda' %}active{% endif %}">
@@ -110,11 +112,13 @@
             <span class="leica-icon-bubble bubble-academico"><i class="bi bi-grid-fill"></i></span>
             <span>Inventario</span>
           </a>
+          {% if user.rol != 'comite_ejecutivo' %}
           <a href="{% url 'solicitudes' %}"
             class="leica-nav-item {% if request.resolver_match.url_name == 'solicitudes' %}active{% endif %}">
             <span class="leica-icon-bubble bubble-curricular"><i class="bi bi-file-earmark-text-fill"></i></span>
             <span>Solicitudes</span>
           </a>
+          {% endif %}
           <a href="{% url 'busqueda' %}"
             class="leica-nav-item {% if request.resolver_match.url_name == 'busqueda' %}active{% endif %}">
             <span class="leica-icon-bubble bubble-estudia"><i class="bi bi-stars"></i></span>
