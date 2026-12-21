@@ -35,10 +35,10 @@ _MAX_CACHE_CONSULTAS = 256
 _candado_cache = threading.Lock()
 
 SINONIMOS_DOMINIO = {
-    'pinza': 'corriente cables sin cortar cables amperimetro medicion efecto hall',
+    'pinza': 'corriente amperaje amperimetro cables sin cortar enchufe toma electrica consumo carga efecto hall',
     'analizador logico': 'protocolos i2c spi uart decodificacion digital senales logicas',
     'osciloscopio': 'ondas senales forma de onda rigol medicion frecuencia canales',
-    'multimetro': 'tester digital voltaje continuidad fluke resistencia',
+    'multimetro': 'tester digital voltaje tension corriente amperaje continuidad resistencia capacitancia enchufe circuito electrica fluke',
     'router': 'enrutador cisco mikrotik ccna ruteo red',
     'switch': 'conmutador vlan poe puertos red catalyst capa 2 capa 3',
     'fusionadora': 'empalmar fusion fibra optica fujikura empalmes',

@@ -38,9 +38,10 @@ DESCARTADA = 'descartada'
 SIN_GENERACION = 'sin_generacion'
 
 PALABRAS_VACIAS = {
-    'a', 'al', 'algo', 'algun', 'alguna', 'alguno', 'con', 'como', 'de', 'del', 'el', 'en', 'es', 'esta', 'este',
-    'hay', 'la', 'las', 'le', 'lo', 'los', 'me', 'mi', 'mis', 'necesito', 'necesitamos', 'o', 'para', 'por', 'que',
-    'quiero', 'se', 'sin', 'su', 'sus', 'tiene', 'un', 'una', 'unas', 'uno', 'unos', 'y', 'ya',
+    'a', 'al', 'algo', 'algun', 'alguna', 'alguno', 'aparato', 'con', 'como', 'cuanta', 'cuantas', 'cuanto', 'cuantos',
+    'de', 'del', 'el', 'en', 'es', 'esta', 'este', 'hay', 'la', 'las', 'le', 'lo', 'los', 'me', 'mi', 'mis',
+    'necesito', 'necesitamos', 'o', 'para', 'pasa', 'por', 'que', 'quiero', 'se', 'sin', 'su', 'sus', 'tiene',
+    'un', 'una', 'unas', 'uno', 'unos', 'y', 'ya',
 }
 TOKEN = re.compile(r'[a-z]+|\d+')
 CITA = re.compile(r'\[E(\d+)\]')
@@ -114,8 +115,25 @@ def _representantes(equipos):
     return list(grupos.values())
 
 
+SINONIMOS_LEXICOS_CONSULTA = {
+    'corriente': ('amperimetrica', 'amperimetro', 'pinza'),
+    'amperaje': ('amperimetrica', 'amperimetro', 'pinza'),
+    'enchufe': ('amperimetrica', 'voltaje', 'multimetro'),
+    'voltaje': ('multimetro', 'tester'),
+}
+
+
+def _expandir_consulta_lexica(lista_terminos):
+    expandidos = list(lista_terminos)
+    for t in lista_terminos:
+        for extra in SINONIMOS_LEXICOS_CONSULTA.get(t, ()):
+            if extra not in expandidos:
+                expandidos.append(extra)
+    return expandidos
+
+
 def puntajes_bm25(consulta, documentos):
-    consulta = list(dict.fromkeys(terminos(consulta)))
+    consulta = _expandir_consulta_lexica(list(dict.fromkeys(terminos(consulta))))
     documentos = [terminos(d) for d in documentos]
     if not consulta or not documentos:
         return [0.0] * len(documentos)
