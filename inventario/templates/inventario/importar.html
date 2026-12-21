@@ -98,11 +98,15 @@
 {% endif %}
 
 {% if detalle %}
-<div class="card mb-4">
-  <div class="card-header">
-    <i class="bi bi-clipboard-check me-2"></i>Resultado: {{ detalle.archivo_origen }}
+<div class="card mb-4 border-secondary" id="detalle-importacion">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-clipboard-check me-2"></i>Resultado: {{ detalle.archivo_origen }}</span>
+    <a href="{% url 'importar_inventario' %}" class="btn-close" aria-label="Cerrar detalle"></a>
   </div>
   <div class="card-body">
+    <div class="text-muted small mb-2">
+      {{ detalle.fecha|date:"d/m/Y H:i" }} · {{ detalle.ejecutado_por.get_full_name|default:detalle.ejecutado_por.email|default:"—" }}
+    </div>
     <div class="d-flex gap-3 flex-wrap mb-3">
       <span class="badge bg-light text-dark border fs-6">{{ detalle.filas_totales }} filas</span>
       <span class="badge disponible fs-6">{{ detalle.filas_importadas }} importadas</span>
@@ -114,6 +118,8 @@
       <li class="list-group-item small text-danger">{{ error }}</li>
       {% endfor %}
     </ul>
+    {% else %}
+    <div class="text-success small"><i class="bi bi-check-circle me-1"></i>Importación completada sin errores.</div>
     {% endif %}
   </div>
 </div>
@@ -138,13 +144,17 @@
         </thead>
         <tbody>
           {% for m in importaciones %}
-          <tr>
+          <tr{% if detalle and detalle.id == m.id %} class="table-active"{% endif %}>
             <td>{{ m.fecha|date:"d/m/Y H:i" }}</td>
             <td>{{ m.archivo_origen }}</td>
             <td>{{ m.ejecutado_por.get_full_name|default:m.ejecutado_por.email|default:"—" }}</td>
             <td class="text-center">{{ m.filas_importadas }} / {{ m.filas_totales }}</td>
             <td class="text-center">{% if m.filas_con_error %}<span class="badge dar_baja">{{ m.filas_con_error }}</span>{% else %}—{% endif %}</td>
-            <td class="text-end"><a href="?detalle={{ m.id }}" class="btn btn-outline-secondary btn-sm">Detalle</a></td>
+            <td class="text-end">
+              <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalDetalle{{ m.id }}">
+                Detalle
+              </button>
+            </td>
           </tr>
           {% empty %}
           <tr>
@@ -156,4 +166,45 @@
     </div>
   </div>
 </div>
+
+{% for m in importaciones %}
+<div class="modal fade" id="modalDetalle{{ m.id }}" tabindex="-1" aria-labelledby="modalDetalleLabel{{ m.id }}" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalDetalleLabel{{ m.id }}">
+          <i class="bi bi-clipboard-check me-2"></i>{{ m.archivo_origen|default:"Importación" }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div class="text-muted small mb-3">
+          <strong>Fecha:</strong> {{ m.fecha|date:"d/m/Y H:i" }} ·
+          <strong>Usuario:</strong> {{ m.ejecutado_por.get_full_name|default:m.ejecutado_por.email|default:"—" }}
+        </div>
+        <div class="d-flex gap-3 flex-wrap mb-3">
+          <span class="badge bg-light text-dark border fs-6">{{ m.filas_totales }} filas</span>
+          <span class="badge disponible fs-6">{{ m.filas_importadas }} importadas</span>
+          {% if m.filas_con_error %}<span class="badge dar_baja fs-6">{{ m.filas_con_error }} con errores</span>{% endif %}
+        </div>
+        {% if m.lista_errores %}
+        <h6 class="small fw-semibold text-muted mb-2">Detalle de errores</h6>
+        <ul class="list-group importar-errores">
+          {% for error in m.lista_errores %}
+          <li class="list-group-item small text-danger">{{ error }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="alert alert-success py-2 mb-0 small">
+          <i class="bi bi-check-circle me-1"></i>Importación completada sin errores.
+        </div>
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
 {% endblock %}

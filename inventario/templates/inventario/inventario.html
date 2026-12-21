@@ -3,10 +3,19 @@
 
 {% block content %}
 <div class="card mb-4">
-  <div class="card-header d-flex justify-content-between align-items-center">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <span><i class="bi bi-grid-3x3-gap-fill me-2"></i>Inventario Institucional</span>
     {% if puede_escribir %}
     <div class="d-flex gap-2 flex-wrap">
+      {% if tab == 'equipos' %}
+      <button type="button" class="btn btn-leica btn-sm" data-bs-toggle="modal" data-bs-target="#modalNuevoEquipo">
+        <i class="bi bi-plus-lg me-1"></i>Nuevo equipo
+      </button>
+      {% else %}
+      <button type="button" class="btn btn-leica btn-sm" data-bs-toggle="modal" data-bs-target="#modalNuevoInsumo">
+        <i class="bi bi-plus-lg me-1"></i>Nuevo insumo
+      </button>
+      {% endif %}
       <a href="{% url 'importar_inventario' %}" class="btn btn-outline-secondary btn-sm">
         <i class="bi bi-upload me-1"></i>Importar desde Excel
       </a>
@@ -87,43 +96,25 @@
       </div>
     </form>
 
-    {% if puede_escribir %}
-    <!-- Formulario agregar equipo -->
-    <form class="leica-filter-bar mb-3" method="post">
-      {% csrf_token %}
-      <div class="row g-2 align-items-end">
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Código*</label>
-          <input name="codigo_inventario" class="form-control form-control-sm" placeholder="Ej: EQ-099" required>
-        </div>
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Nombre*</label>
-          <input name="nombre" class="form-control form-control-sm" placeholder="Nombre del equipo" required>
-        </div>
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Modelo</label>
-          <input name="modelo" class="form-control form-control-sm" placeholder="Modelo">
-        </div>
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Ubicación</label>
-          <input name="ubicacion" class="form-control form-control-sm" placeholder="Ej: Estante B3">
-        </div>
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Valor ($)</label>
-          <input name="valor_adquisicion" type="number" step="0.01" class="form-control form-control-sm"
-            placeholder="Ej: 150000">
-        </div>
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Fecha de adquisición</label>
-          <input name="fecha_adquisicion" type="date" class="form-control form-control-sm" max="{% now 'Y-m-d' %}">
-        </div>
-        <div class="col-md-2 ms-md-auto">
-          <button class="btn btn-leica btn-sm w-100" type="submit">
-            <i class="bi bi-plus-lg me-1"></i>Agregar Equipo
-          </button>
-        </div>
-      </div>
-    </form>
+    {% if q or filtro_estado or filtro_ubicacion %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <span class="text-muted small">Filtros activos:</span>
+      {% if q %}
+      <a href="?tab=equipos{% if filtro_estado %}&estado={{ filtro_estado }}{% endif %}{% if filtro_ubicacion %}&ubicacion={{ filtro_ubicacion }}{% endif %}&orden={{ orden }}" class="leica-chip-filtro">
+        Texto: «{{ q }}» <i class="bi bi-x"></i>
+      </a>
+      {% endif %}
+      {% if filtro_estado %}
+      <a href="?tab=equipos{% if q %}&q={{ q }}{% endif %}{% if filtro_ubicacion %}&ubicacion={{ filtro_ubicacion }}{% endif %}&orden={{ orden }}" class="leica-chip-filtro">
+        Estado: {{ filtro_estado }} <i class="bi bi-x"></i>
+      </a>
+      {% endif %}
+      {% if filtro_ubicacion %}
+      <a href="?tab=equipos{% if q %}&q={{ q }}{% endif %}{% if filtro_estado %}&estado={{ filtro_estado }}{% endif %}&orden={{ orden }}" class="leica-chip-filtro">
+        Ubicación: {{ filtro_ubicacion }} <i class="bi bi-x"></i>
+      </a>
+      {% endif %}
+    </div>
     {% endif %}
 
     <!-- Tabla equipos -->
@@ -133,19 +124,19 @@
           <tr>
             <th class="p-0"><a
                 href="?tab=equipos{% if q %}&q={{ q }}{% endif %}{% if filtro_estado %}&estado={{ filtro_estado }}{% endif %}{% if filtro_ubicacion %}&ubicacion={{ filtro_ubicacion }}{% endif %}&orden={% if orden == 'codigo' %}-codigo{% else %}codigo{% endif %}"
-                class="th-sort-link">Código {% if orden == 'codigo' %}▲{% elif orden == '-codigo' %}▼{% endif %}</a></th>
+                class="th-sort-link">Código <i class="bi {% if orden == 'codigo' %}bi-arrow-up-short{% elif orden == '-codigo' %}bi-arrow-down-short{% else %}bi-arrow-down-up opacity-50{% endif %}"></i></a></th>
             <th class="p-0"><a
                 href="?tab=equipos{% if q %}&q={{ q }}{% endif %}{% if filtro_estado %}&estado={{ filtro_estado }}{% endif %}{% if filtro_ubicacion %}&ubicacion={{ filtro_ubicacion }}{% endif %}&orden={% if orden == 'nombre' %}-nombre{% else %}nombre{% endif %}"
-                class="th-sort-link">Nombre {% if orden == 'nombre' %}▲{% elif orden == '-nombre' %}▼{% endif %}</a></th>
-            <th>Modelo</th>
+                class="th-sort-link">Nombre <i class="bi {% if orden == 'nombre' %}bi-arrow-up-short{% elif orden == '-nombre' %}bi-arrow-down-short{% else %}bi-arrow-down-up opacity-50{% endif %}"></i></a></th>
+            <th class="d-none d-md-table-cell">Modelo</th>
             <th>Ubicación</th>
             <th class="p-0"><a
                 href="?tab=equipos{% if q %}&q={{ q }}{% endif %}{% if filtro_estado %}&estado={{ filtro_estado }}{% endif %}{% if filtro_ubicacion %}&ubicacion={{ filtro_ubicacion }}{% endif %}&orden={% if orden == 'estado' %}-estado{% else %}estado{% endif %}"
-                class="th-sort-link">Estado {% if orden == 'estado' %}▲{% elif orden == '-estado' %}▼{% endif %}</a></th>
+                class="th-sort-link">Estado <i class="bi {% if orden == 'estado' %}bi-arrow-up-short{% elif orden == '-estado' %}bi-arrow-down-short{% else %}bi-arrow-down-up opacity-50{% endif %}"></i></a></th>
             {% if puede_ver_precio %}
             <th class="p-0"><a
                 href="?tab=equipos{% if q %}&q={{ q }}{% endif %}{% if filtro_estado %}&estado={{ filtro_estado }}{% endif %}{% if filtro_ubicacion %}&ubicacion={{ filtro_ubicacion }}{% endif %}&orden={% if orden == 'valor' %}-valor{% else %}valor{% endif %}"
-                class="th-sort-link">Valor {% if orden == 'valor' %}▲{% elif orden == '-valor' %}▼{% endif %}</a></th>
+                class="th-sort-link">Valor <i class="bi {% if orden == 'valor' %}bi-arrow-up-short{% elif orden == '-valor' %}bi-arrow-down-short{% else %}bi-arrow-down-up opacity-50{% endif %}"></i></a></th>
             {% endif %}
             {% if puede_escribir %}<th>Acciones</th>{% endif %}
           </tr>
@@ -155,7 +146,7 @@
           <tr>
             <td><strong>{{ e.codigo_inventario }}</strong></td>
             <td><a href="{% url 'ficha_equipo' e.id %}" class="link-equipo">{{ e.nombre }}</a></td>
-            <td>{{ e.modelo|default:"-" }}</td>
+            <td class="d-none d-md-table-cell">{{ e.modelo|default:"-" }}</td>
             <td>{{ e.ubicacion|default:"-" }}</td>
             <td><span class="badge {{ e.estado }}">{{ e.get_estado_display }}</span></td>
             {% if puede_ver_precio %}
@@ -287,41 +278,30 @@
       </div>
     </form>
 
-    {% if puede_escribir %}
-    <form class="leica-filter-bar mb-3" method="post">
-      {% csrf_token %}
-      <div class="row g-2 align-items-end">
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Nombre*</label>
-          <input name="nombre" class="form-control form-control-sm" placeholder="Nombre del insumo" required>
-        </div>
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Categoría</label>
-          <input name="categoria" class="form-control form-control-sm" placeholder="Ej: Electrónica">
-        </div>
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Tipo</label>
-          <select name="tipo" class="form-select form-select-sm">
-            <option value="perecible">Perecible</option>
-            <option value="renovable">Renovable</option>
-          </select>
-        </div>
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Cantidad inicial*</label>
-          <input name="cantidad_total" type="number" min="1" class="form-control form-control-sm"
-            placeholder="Ej: 50" required>
-        </div>
-        <div class="col-md-2">
-          <label class="form-label fw-semibold small">Umbral mínimo</label>
-          <input name="umbral_minimo" type="number" min="0" value="5" class="form-control form-control-sm">
-        </div>
-        <div class="col-md-2">
-          <button class="btn btn-leica btn-sm w-100" type="submit">
-            <i class="bi bi-plus-lg me-1"></i>Agregar Insumo
-          </button>
-        </div>
-      </div>
-    </form>
+    {% if q_insumo or filtro_categoria or filtro_tipo or filtro_stock %}
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <span class="text-muted small">Filtros activos:</span>
+      {% if q_insumo %}
+      <a href="?tab=insumos{% if filtro_categoria %}&categoria={{ filtro_categoria }}{% endif %}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}{% if filtro_stock %}&stock={{ filtro_stock }}{% endif %}" class="leica-chip-filtro">
+        Texto: «{{ q_insumo }}» <i class="bi bi-x"></i>
+      </a>
+      {% endif %}
+      {% if filtro_categoria %}
+      <a href="?tab=insumos{% if q_insumo %}&q_insumo={{ q_insumo }}{% endif %}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}{% if filtro_stock %}&stock={{ filtro_stock }}{% endif %}" class="leica-chip-filtro">
+        Categoría: {{ filtro_categoria }} <i class="bi bi-x"></i>
+      </a>
+      {% endif %}
+      {% if filtro_tipo %}
+      <a href="?tab=insumos{% if q_insumo %}&q_insumo={{ q_insumo }}{% endif %}{% if filtro_categoria %}&categoria={{ filtro_categoria }}{% endif %}{% if filtro_stock %}&stock={{ filtro_stock }}{% endif %}" class="leica-chip-filtro">
+        Tipo: {{ filtro_tipo }} <i class="bi bi-x"></i>
+      </a>
+      {% endif %}
+      {% if filtro_stock %}
+      <a href="?tab=insumos{% if q_insumo %}&q_insumo={{ q_insumo }}{% endif %}{% if filtro_categoria %}&categoria={{ filtro_categoria }}{% endif %}{% if filtro_tipo %}&tipo={{ filtro_tipo }}{% endif %}" class="leica-chip-filtro">
+        Stock: {{ filtro_stock }} <i class="bi bi-x"></i>
+      </a>
+      {% endif %}
+    </div>
     {% endif %}
 
     <div class="table-responsive">
@@ -421,6 +401,105 @@
     {% endif %}
   </div>
 </div>
+
+{% if puede_escribir %}
+<!-- Modal Nuevo Equipo -->
+<div class="modal fade" id="modalNuevoEquipo" tabindex="-1" aria-labelledby="modalNuevoEquipoLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalNuevoEquipoLabel"><i class="bi bi-plus-circle me-2"></i>Agregar Equipo</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Código*</label>
+              <input name="codigo_inventario" class="form-control form-control-sm" placeholder="Ej: EQ-099" required>
+            </div>
+            <div class="col-md-8">
+              <label class="form-label fw-semibold small">Nombre*</label>
+              <input name="nombre" class="form-control form-control-sm" placeholder="Nombre del equipo" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Modelo</label>
+              <input name="modelo" class="form-control form-control-sm" placeholder="Modelo">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Ubicación</label>
+              <input name="ubicacion" class="form-control form-control-sm" placeholder="Ej: Estante B3">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Valor ($)</label>
+              <input name="valor_adquisicion" type="number" step="0.01" class="form-control form-control-sm" placeholder="Ej: 150000">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Fecha de adquisición</label>
+              <input name="fecha_adquisicion" type="date" class="form-control form-control-sm" max="{% now 'Y-m-d' %}">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button class="btn btn-leica btn-sm" type="submit">
+            <i class="bi bi-plus-lg me-1"></i>Agregar Equipo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Nuevo Insumo -->
+<div class="modal fade" id="modalNuevoInsumo" tabindex="-1" aria-labelledby="modalNuevoInsumoLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalNuevoInsumoLabel"><i class="bi bi-plus-circle me-2"></i>Agregar Insumo</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <form method="post" action="?tab=insumos">
+        {% csrf_token %}
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Nombre*</label>
+              <input name="nombre" class="form-control form-control-sm" placeholder="Nombre del insumo" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Categoría</label>
+              <input name="categoria" class="form-control form-control-sm" placeholder="Ej: Electrónica">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Tipo</label>
+              <select name="tipo" class="form-select form-select-sm">
+                <option value="perecible">Perecible</option>
+                <option value="renovable">Renovable</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Cantidad inicial*</label>
+              <input name="cantidad_total" type="number" min="1" class="form-control form-control-sm" placeholder="Ej: 50" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Umbral mínimo</label>
+              <input name="umbral_minimo" type="number" min="0" value="5" class="form-control form-control-sm">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button class="btn btn-leica btn-sm" type="submit">
+            <i class="bi bi-plus-lg me-1"></i>Agregar Insumo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
 
 <!-- Modal QR Bootstrap -->
 <div class="modal fade" id="qrModal" tabindex="-1" aria-labelledby="qrModalLabel" aria-hidden="true">

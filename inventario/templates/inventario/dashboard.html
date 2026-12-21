@@ -143,48 +143,67 @@
     <span class="text-muted fw-normal" style="font-size: 0.8rem;">Sede Valdivia · Tiempo Real</span>
   </div>
   <div class="card-body">
-    <div class="row g-3">
-      <div class="col-6 col-md-4 col-xl">
-        <div class="leica-stat">
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-md-3">
+        <a href="{% url 'inventario' %}" class="leica-stat">
           <div class="stat-number" style="color: #1f2937;">{{ totales.total_equipos }}</div>
           <div class="stat-label">Equipos totales</div>
-        </div>
+        </a>
       </div>
-      <div class="col-6 col-md-4 col-xl">
-        <div class="leica-stat">
+      <div class="col-6 col-md-3">
+        <a href="{% url 'inventario' %}?tab=equipos&estado=disponible" class="leica-stat">
           <div class="stat-number" style="color: #16a34a;">{{ totales.equipos_disponibles }}</div>
           <div class="stat-label">Disponibles en pañol</div>
-        </div>
+        </a>
       </div>
-      <div class="col-6 col-md-4 col-xl">
-        <div class="leica-stat">
+      <div class="col-6 col-md-3">
+        <a href="{% url 'inventario' %}?tab=equipos&estado=prestado" class="leica-stat">
           <div class="stat-number" style="color: #d97706;">{{ totales.equipos_prestados }}</div>
           <div class="stat-label">Actualmente prestados</div>
-        </div>
+        </a>
       </div>
-      <div class="col-6 col-md-4 col-xl">
+      <div class="col-6 col-md-3">
         <div class="leica-stat">
           <div class="stat-number" style="color: #7c3aed;">{{ totales.equipos_mantenimiento }}</div>
           <div class="stat-label">En mantenimiento</div>
         </div>
       </div>
-      <div class="col-6 col-md-4 col-xl">
-        <div class="leica-stat">
+    </div>
+
+    <div class="row g-3">
+      <div class="col-12 col-md-4">
+        {% if user.rol != 'comite_ejecutivo' or user.is_superuser %}
+        <a href="{% url 'solicitudes' %}" class="leica-stat leica-stat-alerta">
+        {% else %}
+        <div class="leica-stat leica-stat-alerta">
+        {% endif %}
           <div class="stat-number" style="color: #2563eb;">{{ totales.solicitudes_pendientes }}</div>
           <div class="stat-label">Solicitudes pendientes</div>
+        {% if user.rol != 'comite_ejecutivo' or user.is_superuser %}
+        </a>
+        {% else %}
         </div>
+        {% endif %}
       </div>
-      <div class="col-6 col-md-4 col-xl">
-        <div class="leica-stat">
+      <div class="col-6 col-md-4">
+        {% if user.rol != 'comite_ejecutivo' or user.is_superuser %}
+        <a href="{% url 'solicitudes' %}" class="leica-stat leica-stat-alerta">
+        {% else %}
+        <div class="leica-stat leica-stat-alerta">
+        {% endif %}
           <div class="stat-number" style="color: var(--leica-red);">{{ totales.solicitudes_atrasadas }}</div>
           <div class="stat-label">Devoluciones atrasadas</div>
+        {% if user.rol != 'comite_ejecutivo' or user.is_superuser %}
+        </a>
+        {% else %}
         </div>
+        {% endif %}
       </div>
-      <div class="col-6 col-md-4 col-xl">
-        <div class="leica-stat">
+      <div class="col-6 col-md-4">
+        <a href="{% url 'inventario' %}?tab=insumos&stock=bajo" class="leica-stat leica-stat-alerta">
           <div class="stat-number" style="color: #dc2626;">{{ totales.insumos_bajo_stock }}</div>
           <div class="stat-label">Insumos bajo stock crítico</div>
-        </div>
+        </a>
       </div>
     </div>
   </div>

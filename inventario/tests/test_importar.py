@@ -196,3 +196,27 @@ class ImportarInventarioTests(LeicaTestCase):
         self.assertEqual(Equipo.objects.count(), 1)
         self.assertTrue(Equipo.objects.filter(codigo_inventario='E-1').exists())
         self.assertEqual(Migracion.objects.count(), 1)
+
+    def test_historial_renderiza_modal_y_detalle(self):
+        m_ok = Migracion.objects.create(
+            archivo_origen='limpio.xlsx',
+            filas_totales=2,
+            filas_importadas=2,
+            filas_con_error=0,
+            ejecutado_por=self.encargado,
+        )
+        m_err = Migracion.objects.create(
+            archivo_origen='con_errores.xlsx',
+            filas_totales=2,
+            filas_importadas=1,
+            filas_con_error=1,
+            detalle_errores='Equipos, fila 3: falta Ubicación.',
+            ejecutado_por=self.encargado,
+        )
+
+        r = self.client.get(f'/inventario/importar/?detalle={m_ok.id}')
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, f'data-bs-target="#modalDetalle{m_ok.id}"')
+        self.assertContains(r, f'id="modalDetalle{m_err.id}"')
+        self.assertContains(r, 'Equipos, fila 3: falta Ubicación.')
+        self.assertContains(r, 'Importación completada sin errores.')

@@ -24,11 +24,16 @@
   }
 
   function mostrarCargando() {
-    const cargando = el('div', undefined, 'd-flex align-items-center gap-2 text-primary');
-    const spinner = el('div', undefined, 'spinner-border spinner-border-sm');
+    const contenedor = el('div', undefined, 'p-3 border rounded-3 bg-light-subtle');
+    const cabecera = el('div', undefined, 'd-flex align-items-center gap-2 text-muted small mb-3');
+    const spinner = el('div', undefined, 'spinner-border spinner-border-sm text-danger');
     spinner.setAttribute('role', 'status');
-    cargando.append(spinner, document.createTextNode(' Buscando...'));
-    resultado.replaceChildren(cargando);
+    cabecera.append(spinner, document.createTextNode('Analizando consulta y buscando equipos…'));
+    const fila1 = el('div', undefined, 'leica-skeleton mb-2 w-75');
+    const fila2 = el('div', undefined, 'leica-skeleton mb-2 w-100');
+    const fila3 = el('div', undefined, 'leica-skeleton w-50');
+    contenedor.append(cabecera, fila1, fila2, fila3);
+    resultado.replaceChildren(contenedor);
   }
 
   function mostrarTabla(resultados) {
@@ -152,6 +157,16 @@
     alerta.append(icono('bi bi-exclamation-triangle-fill me-2'), document.createTextNode(mensaje));
     resultado.replaceChildren(alerta);
   }
+
+  document.querySelectorAll('.leica-ejemplo-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const input = document.getElementById('consulta');
+      if (!input) return;
+      input.value = chip.dataset.ejemplo || '';
+      input.focus();
+      formulario.requestSubmit();
+    });
+  });
 
   formulario.addEventListener('submit', async (e) => {
     e.preventDefault();

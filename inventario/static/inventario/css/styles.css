@@ -10,11 +10,13 @@
   --leica-wine-dark: #471E40;
   --leica-wine-light: #733B69;
   --leica-bg: #F4F6F9;
+  --leica-surface-subtle: #F8FAFC;
   --leica-card-bg: #FFFFFF;
   --leica-border: #E5E7EB;
   --leica-text-dark: #1F2937;
   --leica-text-muted: #6B7280;
   --leica-text-light: #9CA3AF;
+  --leica-focus-ring: 0 0 0 3px rgba(227, 28, 25, 0.18);
   --bs-font-sans-serif: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -22,6 +24,7 @@
 :root,
 html {
   scroll-behavior: auto !important;
+  background-color: var(--leica-bg);
 }
 
 html,
@@ -30,6 +33,11 @@ body {
   color: var(--leica-text-dark);
   background: var(--leica-bg);
   -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--leica-red);
+  outline-offset: 2px;
 }
 
 /* ── Sidebar ────────────────────────────────────────── */
@@ -84,56 +92,76 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border-radius: 10px;
   text-decoration: none;
   color: var(--leica-text-dark);
   font-size: 0.88rem;
   font-weight: 500;
-  transition: all 0.2s ease;
+  position: relative;
+  transition: background 0.18s ease, color 0.18s ease;
 }
 
 .leica-nav-item:hover {
-  background: #fef2f2;
+  background: #f8fafc;
   color: var(--leica-red);
-  transform: translateX(3px);
 }
 
 .leica-nav-item.active {
-  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  background: #fef2f2;
   color: var(--leica-red);
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(227, 28, 25, 0.08);
 }
 
-.leica-nav-item.active .leica-icon-bubble {
-  box-shadow: 0 0 0 3px rgba(227, 28, 25, 0.25);
+.leica-nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--leica-red);
 }
 
 .leica-icon-bubble {
   width: 34px;
   height: 34px;
-  border-radius: 50%;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-  font-size: 1rem;
+  transition: background 0.18s ease, color 0.18s ease;
+  font-size: 0.98rem;
+  background: #f3f4f6;
+  color: #4b5563;
 }
 
 .leica-nav-item:hover .leica-icon-bubble {
-  transform: scale(1.1);
+  background: #fee2e2;
+  color: var(--leica-red);
 }
 
-.bubble-inicio { background: #e87b99; color: #ffffff; }
-.bubble-academico { background: #f59e42; color: #ffffff; }
-.bubble-curricular { background: #f58273; color: #ffffff; }
-.bubble-estudiantil { background: #f6c343; color: #ffffff; }
-.bubble-financiamiento { background: #a3e635; color: #1e3a10; }
-.bubble-tecnologicos { background: #72c3fc; color: #0c4a6e; }
-.bubble-estudia { background: #fbbf24; color: #78350f; }
-.bubble-admin { background: #e31c19; color: #ffffff; }
+.leica-nav-item.active .leica-icon-bubble {
+  background: var(--leica-red);
+  color: #ffffff;
+}
+
+.bubble-inicio,
+.bubble-academico,
+.bubble-curricular,
+.bubble-estudiantil,
+.bubble-financiamiento,
+.bubble-tecnologicos,
+.bubble-estudia {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+.bubble-admin {
+  background: #fef2f2;
+  color: var(--leica-red);
+}
 
 /* ── Offcanvas sidebar mobile ───────────────────────── */
 .leica-offcanvas {
@@ -195,7 +223,29 @@ body {
 .leica-content-wrapper {
   padding: 18px 28px;
   min-width: 0;
+  width: 100%;
   max-width: 1440px;
+  margin-inline: auto;
+}
+
+.leica-user-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 4px 12px 4px 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.leica-user-btn:hover,
+.leica-user-btn:focus,
+.leica-user-btn[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
 }
 
 /* ── Login header ───────────────────────────────────── */
@@ -313,35 +363,30 @@ body {
 /* ── Quick Cards ────────────────────────────────────── */
 .leica-quick-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
   gap: 16px;
 }
 
 .leica-quick-card {
+  background: #ffffff;
+  border: 1px solid var(--leica-border);
   border-radius: 14px;
   padding: 16px 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   text-decoration: none;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  color: var(--leica-text-dark);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
-  position: relative;
-  overflow: hidden;
-}
-
-.leica-quick-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 50%);
-  pointer-events: none;
 }
 
 .leica-quick-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.1);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.07);
+  border-color: #d1d5db;
+  color: var(--leica-text-dark);
 }
 
 .quick-card-left {
@@ -384,38 +429,53 @@ body {
   transform: translate(3px, -3px);
 }
 
-.quick-pink { background: linear-gradient(135deg, #f7dbe7 0%, #fce4ec 100%); color: #79224f; }
-.quick-pink .quick-card-icon { background: #79224f; color: #ffffff; }
+.quick-pink { border-left: 4px solid #be185d; }
+.quick-pink .quick-card-icon { background: #fce7f3; color: #be185d; }
 
-.quick-blue { background: linear-gradient(135deg, #dce5fc 0%, #e3f2fd 100%); color: #1e3a8a; }
-.quick-blue .quick-card-icon { background: #2563eb; color: #ffffff; }
+.quick-blue { border-left: 4px solid #2563eb; }
+.quick-blue .quick-card-icon { background: #dbeafe; color: #2563eb; }
 
-.quick-green { background: linear-gradient(135deg, #eaf6cf 0%, #e8f5e9 100%); color: #3f6212; }
-.quick-green .quick-card-icon { background: #65a30d; color: #ffffff; }
+.quick-green { border-left: 4px solid #16a34a; }
+.quick-green .quick-card-icon { background: #dcfce7; color: #16a34a; }
 
-.quick-orange { background: linear-gradient(135deg, #fde2d0 0%, #fff3e0 100%); color: #9a3412; }
-.quick-orange .quick-card-icon { background: #ea580c; color: #ffffff; }
+.quick-orange { border-left: 4px solid #d97706; }
+.quick-orange .quick-card-icon { background: #fef3c7; color: #d97706; }
 
 /* ── Stat cards ─────────────────────────────────────── */
 .leica-stat {
+  display: block;
+  text-decoration: none;
+  color: inherit;
   background: #ffffff;
   border: 1px solid var(--leica-border);
   border-radius: 12px;
   padding: 16px;
   text-align: center;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .leica-stat:hover {
   transform: translateY(-3px);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.07);
+  color: inherit;
+}
+
+.leica-stat-alerta {
+  background: #fafafa;
+  border-style: dashed;
+}
+
+.leica-stat-alerta:hover {
+  border-color: var(--leica-red);
+  border-style: solid;
 }
 
 .leica-stat .stat-number {
-  font-size: 2rem;
+  font-size: 1.95rem;
   font-weight: 800;
   line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .leica-stat .stat-label {
@@ -689,10 +749,84 @@ small.representacion {
 }
 
 /* ── Login ──────────────────────────────────────────── */
+.leica-auth-bg {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(227, 28, 25, 0.06), transparent 42%),
+    radial-gradient(circle at 88% 82%, rgba(92, 45, 84, 0.08), transparent 45%),
+    var(--leica-bg);
+}
+
+.leica-login-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--leica-red);
+  display: inline-block;
+}
+
+.leica-auth-shell {
+  width: 100%;
+  max-width: 500px;
+}
+
+.leica-auth-shell-wide {
+  max-width: 920px;
+}
+
+.leica-login-split {
+  border-radius: 18px;
+  box-shadow: 0 20px 45px rgba(17, 24, 39, 0.12) !important;
+}
+
+.leica-login-hero {
+  background: linear-gradient(155deg, var(--leica-wine-dark) 0%, var(--leica-wine) 58%, #34132f 100%);
+  position: relative;
+}
+
+.leica-login-hero::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--leica-red);
+}
+
+.leica-hero-badge {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+
+.leica-login-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.leica-feature-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1rem;
+}
+
 .leica-login-card {
   border-top: 4px solid var(--leica-red);
-  border-radius: 14px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(17, 24, 39, 0.1);
 }
 
 .msg.error {
@@ -973,4 +1107,45 @@ small.representacion {
 .badge.derecho-rechazada {
   background: #FEE2E2;
   color: #B91C1C;
+}
+
+/* ── Chips, Skeletons & UX Helpers ──────────────────── */
+.leica-chip-filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  border: 1px solid var(--leica-border);
+  color: var(--leica-text-dark);
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.leica-chip-filtro:hover {
+  background: #fee2e2;
+  border-color: #fecaca;
+  color: var(--leica-red-dark);
+}
+
+.leica-ejemplo-chip {
+  border-radius: 999px;
+  font-size: 0.78rem;
+  padding: 4px 12px;
+}
+
+.leica-skeleton {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%);
+  background-size: 200% 100%;
+  animation: leicaShimmer 1.2s infinite linear;
+}
+
+@keyframes leicaShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }

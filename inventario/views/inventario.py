@@ -349,7 +349,9 @@ def _finalizar_importacion(request, archivo):
 @login_required
 @role_required(*EDITORES)
 def importar_inventario_view(request):
-    importaciones = Migracion.objects.select_related('ejecutado_por')[:10]
+    importaciones = list(Migracion.objects.select_related('ejecutado_por')[:10])
+    for m in importaciones:
+        m.lista_errores = m.detalle_errores.splitlines() if m.detalle_errores else []
     if request.method == 'POST':
         modo = request.POST.get('modo', '')
         if modo == 'confirmar':
