@@ -215,7 +215,8 @@
     form.dataset.enviando = '1';
     var submitter = e.submitter || form.querySelector('button[type="submit"], button:not([type])');
     if (submitter && !submitter.classList.contains('dropdown-item')) {
-      submitter.disabled = true;
+      // Deshabilitar después del ciclo actual para que el navegador envíe name/value del botón
+      setTimeout(function () { submitter.disabled = true; }, 0);
     }
   });
 
