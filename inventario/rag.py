@@ -38,9 +38,10 @@ DESCARTADA = 'descartada'
 SIN_GENERACION = 'sin_generacion'
 
 PALABRAS_VACIAS = {
-    'a', 'al', 'algo', 'algun', 'alguna', 'alguno', 'con', 'como', 'de', 'del', 'el', 'en', 'es', 'esta', 'este',
-    'hay', 'la', 'las', 'le', 'lo', 'los', 'me', 'mi', 'mis', 'necesito', 'necesitamos', 'o', 'para', 'por', 'que',
-    'quiero', 'se', 'sin', 'su', 'sus', 'tiene', 'un', 'una', 'unas', 'uno', 'unos', 'y', 'ya',
+    'a', 'al', 'algo', 'algun', 'alguna', 'alguno', 'aparato', 'con', 'como', 'cuanta', 'cuantas', 'cuanto', 'cuantos',
+    'de', 'del', 'el', 'en', 'es', 'esta', 'este', 'hay', 'la', 'las', 'le', 'lo', 'los', 'me', 'mi', 'mis',
+    'necesito', 'necesitamos', 'o', 'para', 'pasa', 'por', 'que', 'quiero', 'se', 'sin', 'su', 'sus', 'tiene',
+    'un', 'una', 'unas', 'uno', 'unos', 'y', 'ya',
 }
 TOKEN = re.compile(r'[a-z]+|\d+')
 CITA = re.compile(r'\[E(\d+)\]')
@@ -134,7 +135,7 @@ def puntajes_bm25(consulta, documentos):
 
 
 def ranking_lexico(consulta, representantes):
-    puntajes = puntajes_bm25(consulta, [busqueda_semantica.texto_equipo(e) for e in representantes])
+    puntajes = puntajes_bm25(consulta, [busqueda_semantica.texto_vectorizacion(e) for e in representantes])
     mejor = max(puntajes, default=0)
     if mejor <= 0:
         return []
