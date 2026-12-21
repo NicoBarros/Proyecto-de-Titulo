@@ -203,4 +203,33 @@
     var campo = e.target.closest('[data-autosubmit]');
     if (campo && campo.form) campo.form.submit();
   });
+
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form || e.defaultPrevented) return;
+    if ((form.method || '').toLowerCase() !== 'post' || form.id === 'fBusqueda') return;
+    if (form.dataset.enviando === '1') {
+      e.preventDefault();
+      return;
+    }
+    form.dataset.enviando = '1';
+    var submitter = e.submitter || form.querySelector('button[type="submit"], button:not([type])');
+    if (submitter && !submitter.classList.contains('dropdown-item')) {
+      submitter.disabled = true;
+    }
+  });
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-toggle-password]');
+    if (!btn) return;
+    var input = document.querySelector(btn.getAttribute('data-toggle-password'));
+    if (!input) return;
+    var mostrar = input.type === 'password';
+    input.type = mostrar ? 'text' : 'password';
+    var icono = btn.querySelector('i');
+    if (icono) {
+      icono.classList.toggle('bi-eye', !mostrar);
+      icono.classList.toggle('bi-eye-slash', mostrar);
+    }
+  });
 })();

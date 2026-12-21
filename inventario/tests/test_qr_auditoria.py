@@ -38,6 +38,22 @@ class QREquipoTests(LeicaTestCase):
         self.assertNotIn('qrserver', html)
         self.assertIn('data-qr="/inventario/equipo/', html)
 
+    def test_redirige_a_ficha_tras_login_por_qr(self):
+        equipo = self.crear_equipo('QR-3', 'Osciloscopio')
+        destino = f'/inventario/equipo/{equipo.id}/'
+        r = self.client.get(destino)
+        self.assertRedirects(r, f'/login/?next={destino}')
+
+        r_login = self.client.get(f'/login/?next={destino}')
+        self.assertContains(r_login, f'name="next" value="{destino}"')
+
+        r_post = self.client.post('/login/', {
+            'username': self.estudiante.email,
+            'password': 'Leica2026!',
+            'next': destino,
+        })
+        self.assertRedirects(r_post, destino)
+
 
 class AuditoriaEquipoTests(LeicaTestCase):
 
