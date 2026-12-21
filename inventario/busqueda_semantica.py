@@ -147,8 +147,8 @@ def texto_equipo(equipo):
 
 def texto_vectorizacion(equipo):
     base = texto_equipo(equipo)
-    if equipo.nombre or equipo.especificaciones:
-        minus = _sin_tildes(f'{equipo.nombre} {equipo.especificaciones or ""}')
+    if equipo.especificaciones:
+        minus = _sin_tildes(f'{equipo.nombre} {equipo.especificaciones}')
         extras = [sin for clave, sin in SINONIMOS_DOMINIO.items() if clave in minus]
         if extras:
             return f"{base} · {' '.join(extras)}"

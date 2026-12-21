@@ -115,8 +115,25 @@ def _representantes(equipos):
     return list(grupos.values())
 
 
+SINONIMOS_LEXICOS_CONSULTA = {
+    'corriente': ('amperimetrica', 'amperimetro', 'pinza'),
+    'amperaje': ('amperimetrica', 'amperimetro', 'pinza'),
+    'enchufe': ('amperimetrica', 'voltaje', 'multimetro'),
+    'voltaje': ('multimetro', 'tester'),
+}
+
+
+def _expandir_consulta_lexica(lista_terminos):
+    expandidos = list(lista_terminos)
+    for t in lista_terminos:
+        for extra in SINONIMOS_LEXICOS_CONSULTA.get(t, ()):
+            if extra not in expandidos:
+                expandidos.append(extra)
+    return expandidos
+
+
 def puntajes_bm25(consulta, documentos):
-    consulta = list(dict.fromkeys(terminos(consulta)))
+    consulta = _expandir_consulta_lexica(list(dict.fromkeys(terminos(consulta))))
     documentos = [terminos(d) for d in documentos]
     if not consulta or not documentos:
         return [0.0] * len(documentos)
@@ -135,7 +152,7 @@ def puntajes_bm25(consulta, documentos):
 
 
 def ranking_lexico(consulta, representantes):
-    puntajes = puntajes_bm25(consulta, [busqueda_semantica.texto_vectorizacion(e) for e in representantes])
+    puntajes = puntajes_bm25(consulta, [busqueda_semantica.texto_equipo(e) for e in representantes])
     mejor = max(puntajes, default=0)
     if mejor <= 0:
         return []
